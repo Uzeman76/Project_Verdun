@@ -5,9 +5,13 @@
 (() => {
   const STORY = window.VERDUN_STORY;
   const AUDIO = window.verdunAudio;
+  const AVATAR = window.VerdunAvatar;
   const SAVE_KEY = "verdun1916_save_v2";
+  const AVATAR_KEY = "verdun1916_avatar_v1";
 
   let state = STORY.initialState();
+  let avatarConfig = loadSavedAvatar();
+  let draftAvatarConfig = { ...avatarConfig };
   let settings = {
     timersEnabled: true,
     particlesEnabled: true,
@@ -30,6 +34,9 @@
     weatherCanvas: document.getElementById("weather-canvas"),
     memoryToasts: document.getElementById("memory-toasts"),
     nameInput: document.getElementById("player-name-input"),
+    titleAvatarThumb: document.getElementById("title-avatar-thumb"),
+    titleAvatarTrigger: document.getElementById("title-avatar-trigger"),
+    btnTitleAvatar: document.getElementById("btn-title-avatar"),
     btnNewGame: document.getElementById("btn-new-game"),
     btnContinue: document.getElementById("btn-continue-game"),
     btnTitleCodex: document.getElementById("btn-title-codex"),
@@ -39,9 +46,15 @@
     hudAct: document.getElementById("hud-act"),
     hudLocation: document.getElementById("hud-location"),
     hudDate: document.getElementById("hud-date"),
+    playerCard: document.getElementById("player-card"),
+    playerCanvas3d: document.getElementById("player-canvas-3d"),
+    playerPortrait: document.getElementById("player-portrait"),
+    playerSpeakingBadge: document.getElementById("player-speaking-badge"),
+    playerStageName: document.getElementById("player-stage-name"),
     speakerCard: document.getElementById("speaker-card"),
     speakerCanvas3d: document.getElementById("speaker-canvas-3d"),
     speakerPortrait: document.getElementById("speaker-portrait"),
+    speakerSpeakingBadge: document.getElementById("speaker-speaking-badge"),
     speakerName: document.getElementById("speaker-name"),
     speakerRole: document.getElementById("speaker-role"),
     speakerRelPill: document.getElementById("speaker-relation-pill"),
@@ -61,6 +74,7 @@
 
     choicesContainer: document.getElementById("choices-container"),
 
+    btnOpenAvatar: document.getElementById("btn-open-avatar"),
     btnOpenRomance: document.getElementById("btn-open-romance"),
     btnOpenCodex: document.getElementById("btn-open-codex"),
     btnOpenHistory: document.getElementById("btn-open-history"),
@@ -70,6 +84,14 @@
     audioLabel: document.getElementById("audio-label"),
     btnOpenSettings: document.getElementById("btn-open-settings"),
     btnReturnMenu: document.getElementById("btn-return-menu"),
+
+    avatarDialog: document.getElementById("avatar-dialog"),
+    avatarPreviewCanvas: document.getElementById("avatar-preview-canvas"),
+    avatarPreviewImg: document.getElementById("avatar-preview-img"),
+    avatarNameInput: document.getElementById("avatar-name-input"),
+    avatarControlsPane: document.getElementById("avatar-controls-pane"),
+    btnAvatarRandom: document.getElementById("btn-avatar-random"),
+    btnAvatarSave: document.getElementById("btn-avatar-save"),
 
     romanceDialog: document.getElementById("romance-dialog"),
     codexDialog: document.getElementById("codex-dialog"),
@@ -87,6 +109,120 @@
   const portrait3d = window.Portrait3D
     ? new window.Portrait3D(el.speakerCanvas3d, el.speakerPortrait)
     : null;
+  const playerPortrait3d = window.Portrait3D
+    ? new window.Portrait3D(el.playerCanvas3d, el.playerPortrait)
+    : null;
+  const avatarPreview3d = window.Portrait3D
+    ? new window.Portrait3D(el.avatarPreviewCanvas, el.avatarPreviewImg)
+    : null;
+
+  function loadSavedAvatar() {
+    try {
+      const raw = localStorage.getItem(AVATAR_KEY);
+      if (raw && AVATAR) return AVATAR.sanitize(JSON.parse(raw));
+    } catch (_) {}
+    return AVATAR ? { ...AVATAR.DEFAULTS } : {};
+  }
+
+  function saveAvatarToStorage(cfg) {
+    try {
+      localStorage.setItem(AVATAR_KEY, JSON.stringify(cfg));
+    } catch (_) {}
+  }
+
+  function applyPlayerAvatar(cfg, playEntry = false) {
+    if (!AVATAR) return;
+    avatarConfig = AVATAR.sanitize(cfg);
+    state.playerAvatar = { ...avatarConfig };
+    const rendered = AVATAR.render(avatarConfig);
+    if (playerPortrait3d) {
+      playerPortrait3d.setCanvasTextures("player_avatar", rendered.colorCanvas, rendered.depthCanvas, rendered.accent, playEntry, true);
+    }
+    if (el.titleAvatarThumb) {
+      try {
+        el.titleAvatarThumb.src = AVATAR.renderBustDataUrl(avatarConfig);
+      } catch (_) {}
+    }
+    syncPlayerStageName();
+  }
+
+  function getSceneAmbientTint(bgUrl) {
+    const u = String(bgUrl || "");
+    if (u.includes("crater")) return [0.86, 0.92, 1.03];
+    if (u.includes("assault")) return [1.06, 0.91, 0.83];
+    if (u.includes("infirmary") || u.includes("romance")) return [1.04, 0.96, 0.88];
+    return [0.95, 0.94, 0.91];
+  }
+
+  function syncPlayerStageName() {
+    const name = (state.playerName || (el.nameInput ? el.nameInput.value : "") || "Julien").trim() || "Julien";
+    if (el.playerStageName) el.playerStageName.textContent = name;
+  }
+
+  /**
+   * Gère la mise en scène de discussion au centre de l'écran :
+   * - "npc"       : l'interlocuteur parle (mis en avant, regarde vers le joueur)
+   * - "player"    : le joueur répond / réfléchit à son choix (avatar mis en avant)
+   * - "narration" : narration seule (avatar du joueur centré seul)
+   */
+  function setConversationFocus(mode) {
+    const hasNpc = !el.speakerCard.hidden;
+
+    if (!hasNpc || mode === "narration") {
+      el.playerCard.classList.remove("is-speaking", "is-listening");
+      el.playerSpeakingBadge.hidden = true;
+      el.speakerCard.classList.remove("is-speaking", "is-listening");
+      el.speakerSpeakingBadge.hidden = true;
+      if (playerPortrait3d) {
+        playerPortrait3d.setBaseYaw(0);
+        playerPortrait3d.setSpeaking(false);
+      }
+      if (portrait3d) {
+        portrait3d.setBaseYaw(0);
+        portrait3d.setSpeaking(false);
+      }
+      return;
+    }
+
+    if (mode === "player") {
+      el.playerCard.classList.add("is-speaking");
+      el.playerCard.classList.remove("is-listening");
+      el.playerSpeakingBadge.textContent = "À VOUS DE RÉPONDRE";
+      el.playerSpeakingBadge.hidden = false;
+
+      el.speakerCard.classList.remove("is-speaking");
+      el.speakerCard.classList.add("is-listening");
+      el.speakerSpeakingBadge.hidden = true;
+
+      if (playerPortrait3d) {
+        playerPortrait3d.setBaseYaw(0.18);
+        playerPortrait3d.setSpeaking(true);
+      }
+      if (portrait3d) {
+        portrait3d.setBaseYaw(-0.18);
+        portrait3d.setSpeaking(false);
+      }
+    } else {
+      // mode === "npc"
+      el.speakerCard.classList.add("is-speaking");
+      el.speakerCard.classList.remove("is-listening");
+      el.speakerSpeakingBadge.textContent = "EN TRAIN DE PARLER";
+      el.speakerSpeakingBadge.hidden = false;
+
+      el.playerCard.classList.remove("is-speaking");
+      el.playerCard.classList.add("is-listening");
+      el.playerSpeakingBadge.hidden = true;
+
+      if (playerPortrait3d) {
+        playerPortrait3d.setBaseYaw(0.18);
+        playerPortrait3d.setSpeaking(false);
+      }
+      if (portrait3d) {
+        portrait3d.setBaseYaw(-0.18);
+        portrait3d.setSpeaking(true);
+      }
+    }
+  }
 
   // ==========================================================================
   // PONT NATIF C# WEBVIEW2 + LOCALSTORAGE
@@ -171,6 +307,7 @@
     };
 
     if (portrait3d) portrait3d.setVisible(targetScreen === el.gameScreen && !el.speakerCard.hidden);
+    if (playerPortrait3d) playerPortrait3d.setVisible(targetScreen === el.gameScreen);
 
     if (!document.startViewTransition) {
       applySwitch();
@@ -392,6 +529,7 @@
       weatherType = node.weather || "dust";
       AUDIO.setMood(moodVal);
       if (portrait3d) portrait3d.setVisible(false);
+      if (playerPortrait3d) playerPortrait3d.setVisible(false);
       renderSummaryScreen(cleanEpilogue);
       switchScreen(el.summaryScreen);
       return;
@@ -415,7 +553,15 @@
 
     el.dialoguePanel.classList.toggle("letter-style", node.style === "letter");
 
-    // Interlocuteur & Portrait 3D
+    // Interlocuteur & Avatar du joueur — Personnages 3D corps entier intégrés au décor
+    syncPlayerStageName();
+    el.playerCard.hidden = false;
+    const ambientTint = getSceneAmbientTint(bgUrl);
+    if (playerPortrait3d) {
+      playerPortrait3d.setAmbientTint(ambientTint);
+      playerPortrait3d.setVisible(true);
+    }
+
     const speakerId = resolveProp(node.speaker);
     if (speakerId && STORY.characters[speakerId]) {
       const c = STORY.characters[speakerId];
@@ -428,16 +574,25 @@
 
       if (portrait3d) {
         const warmth = c.romanceable ? Math.max(0, Math.min(1, (state.relations[speakerId] || 0) / 70)) : 0;
-        portrait3d.setCharacter(c, warmth);
+        portrait3d.setAmbientTint(ambientTint);
+        portrait3d.setWarmth(warmth);
+        if (AVATAR && AVATAR.renderNpc) {
+          const npcFull = AVATAR.renderNpc(speakerId, c.accent);
+          portrait3d.setCanvasTextures(`npc_${speakerId}`, npcFull.colorCanvas, npcFull.depthCanvas, c.accent, false, false);
+        } else {
+          portrait3d.setCharacter(c, warmth);
+        }
         portrait3d.setVisible(true);
       } else {
         el.speakerPortrait.src = c.portrait;
         el.speakerPortrait.hidden = false;
       }
+      setConversationFocus("npc");
     } else {
       el.speakerCard.hidden = true;
       el.dialogueSpeakerTag.hidden = true;
       if (portrait3d) portrait3d.setVisible(false);
+      setConversationFocus("narration");
     }
 
     const rawText = resolveProp(node.text);
@@ -499,11 +654,13 @@
 
   function presentNodeActions(node) {
     if (node.letter) {
+      setConversationFocus("player");
       renderLetterComposer(node);
       return;
     }
 
     if (node.choices && node.choices.length > 0) {
+      setConversationFocus("player");
       el.btnNext.hidden = true;
       el.choicesContainer.innerHTML = "";
 
@@ -636,7 +793,7 @@
     let lastHeartbeatSec = Math.ceil(seconds);
 
     activeTimerId = setInterval(() => {
-      if (el.codexDialog.open || el.romanceDialog.open || el.historyDialog.open || el.settingsDialog.open) return;
+      if (el.codexDialog.open || el.romanceDialog.open || el.historyDialog.open || el.settingsDialog.open || el.avatarDialog.open) return;
 
       const elapsed = performance.now() - startTime;
       const ratio = Math.max(0, 1 - elapsed / totalMs);
@@ -960,15 +1117,134 @@
   }
 
   // ==========================================================================
+  // ATELIER DE CRÉATION D'AVATAR 3D DU JOUEUR
+  // ==========================================================================
+  const AVATAR_GROUPS = [
+    { key: "skin", label: "Teint", swatchProp: "base" },
+    { key: "faceShape", label: "Forme du visage" },
+    { key: "eyeColor", label: "Couleur des yeux", swatchProp: "color" },
+    { key: "expression", label: "Regard & Expression" },
+    { key: "hairStyle", label: "Coiffure" },
+    { key: "hairColor", label: "Couleur des cheveux", swatchProp: "color" },
+    { key: "facialHair", label: "Moustache & Barbe" },
+    { key: "headgear", label: "Coiffe / Casque" },
+    { key: "uniform", label: "Uniforme 1916", swatchProp: "coat" },
+    { key: "accessory", label: "Marque & Accessoire" }
+  ];
+
+  function refreshAvatarPreview(playEntry = false) {
+    if (!AVATAR || !avatarPreview3d) return;
+    const rendered = AVATAR.render(draftAvatarConfig);
+    avatarPreview3d.setCanvasTextures("avatar_preview", rendered.colorCanvas, rendered.depthCanvas, rendered.accent, playEntry, true);
+  }
+
+  function renderAvatarControls() {
+    if (!AVATAR || !el.avatarControlsPane) return;
+    el.avatarControlsPane.innerHTML = "";
+
+    for (const grp of AVATAR_GROUPS) {
+      const opts = AVATAR.OPTIONS[grp.key];
+      if (!opts) continue;
+      const section = document.createElement("div");
+      section.className = "avatar-group";
+      section.innerHTML = `<div class="avatar-group-label">${escapeHtml(grp.label)}</div>`;
+
+      const row = document.createElement("div");
+      row.className = "avatar-options-row";
+
+      opts.forEach((opt) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = `avatar-opt-btn${draftAvatarConfig[grp.key] === opt.id ? " selected" : ""}`;
+        const swatch = grp.swatchProp && opt[grp.swatchProp]
+          ? `<span class="color-swatch" style="background:${opt[grp.swatchProp]}"></span>`
+          : "";
+        btn.innerHTML = `${swatch}<span>${escapeHtml(opt.label)}</span>`;
+        btn.addEventListener("click", () => {
+          AUDIO.init();
+          AUDIO.playSfx("choice_hover");
+          draftAvatarConfig[grp.key] = opt.id;
+          row.querySelectorAll(".avatar-opt-btn").forEach((b) => b.classList.remove("selected"));
+          btn.classList.add("selected");
+          refreshAvatarPreview(false);
+        });
+        row.appendChild(btn);
+      });
+
+      section.appendChild(row);
+      el.avatarControlsPane.appendChild(section);
+    }
+  }
+
+  function openAvatarModal() {
+    if (!AVATAR || !el.avatarDialog) return;
+    draftAvatarConfig = { ...avatarConfig };
+    const currentName = (!el.gameScreen.hidden ? state.playerName : el.nameInput.value) || "Julien";
+    el.avatarNameInput.value = currentName;
+    renderAvatarControls();
+    el.avatarDialog.showModal();
+    if (avatarPreview3d) {
+      avatarPreview3d.setVisible(true);
+      refreshAvatarPreview(true);
+    }
+  }
+
+  // ==========================================================================
   // ÉVÉNEMENTS CLAVIER & BOUTONS
   // ==========================================================================
   function bindEvents() {
+    el.btnTitleAvatar.addEventListener("click", () => {
+      AUDIO.init();
+      AUDIO.playSfx("choice_click");
+      openAvatarModal();
+    });
+
+    el.titleAvatarTrigger.addEventListener("click", () => {
+      AUDIO.init();
+      AUDIO.playSfx("choice_click");
+      openAvatarModal();
+    });
+
+    el.btnOpenAvatar.addEventListener("click", () => {
+      AUDIO.init();
+      AUDIO.playSfx("choice_click");
+      openAvatarModal();
+    });
+
+    el.btnAvatarRandom.addEventListener("click", () => {
+      AUDIO.init();
+      AUDIO.playSfx("choice_click");
+      draftAvatarConfig = AVATAR.randomize();
+      renderAvatarControls();
+      refreshAvatarPreview(true);
+    });
+
+    el.btnAvatarSave.addEventListener("click", () => {
+      AUDIO.init();
+      AUDIO.playSfx("choice_click");
+      const chosenName = (el.avatarNameInput.value || "").trim() || "Julien";
+      el.nameInput.value = chosenName;
+      state.playerName = chosenName;
+      saveAvatarToStorage(draftAvatarConfig);
+      applyPlayerAvatar(draftAvatarConfig, true);
+      if (!el.gameScreen.hidden) {
+        saveGame();
+      }
+      el.avatarDialog.close();
+      showMemoryToast(`Avatar de ${chosenName} enregistré.`);
+    });
+
+    el.avatarDialog.addEventListener("close", () => {
+      if (avatarPreview3d) avatarPreview3d.setVisible(false);
+    });
+
     el.btnNewGame.addEventListener("click", () => {
       AUDIO.init();
       AUDIO.playSfx("choice_click");
       const chosenName = (el.nameInput.value || "").trim() || "Julien";
       state = STORY.initialState();
       state.playerName = chosenName;
+      applyPlayerAvatar(avatarConfig, true);
       switchScreen(el.gameScreen);
       renderNode("act1_arrival");
     });
@@ -980,6 +1256,11 @@
       if (saved && saved.state && saved.state.romance) {
         state = saved.state;
         if (saved.settings) Object.assign(settings, saved.settings);
+        if (state.playerAvatar) {
+          applyPlayerAvatar(state.playerAvatar, true);
+        } else {
+          applyPlayerAvatar(avatarConfig, true);
+        }
         switchScreen(el.gameScreen);
         renderNode(state.currentNode || "act1_arrival");
       }
@@ -1032,6 +1313,7 @@
       const keepName = state.playerName || "Julien";
       state = STORY.initialState();
       state.playerName = keepName;
+      applyPlayerAvatar(avatarConfig, true);
       switchScreen(el.gameScreen);
       renderNode("act1_arrival");
     });
@@ -1071,7 +1353,11 @@
         if (e.key === "Enter") el.btnNewGame.click();
         return;
       }
-      if (el.codexDialog.open || el.romanceDialog.open || el.historyDialog.open || el.settingsDialog.open) return;
+      if (document.activeElement === el.avatarNameInput) {
+        if (e.key === "Enter") el.btnAvatarSave.click();
+        return;
+      }
+      if (el.codexDialog.open || el.romanceDialog.open || el.historyDialog.open || el.settingsDialog.open || el.avatarDialog.open) return;
       if (el.gameScreen.hidden) return;
 
       if (["1", "2", "3", "4"].includes(e.key)) {
@@ -1086,6 +1372,8 @@
         if (!el.letterComposer.hidden) return;
         e.preventDefault();
         el.dialoguePanel.click();
+      } else if (e.key.toLowerCase() === "a") {
+        openAvatarModal();
       } else if (e.key.toLowerCase() === "c") {
         openRomanceModal();
       } else if (e.key.toLowerCase() === "r") {
@@ -1101,6 +1389,7 @@
   setupDialogs();
   initWeatherCanvas();
   bindEvents();
+  applyPlayerAvatar(avatarConfig, false);
   setBackground("assets/bg_menu.png");
   weatherType = "embers";
   refreshContinueButton();
