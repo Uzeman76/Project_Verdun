@@ -7,9 +7,6 @@ publish/
 *.cache
 .vs/
 
-# Standalone compiled executable (64+ MB, rebuildable via dotnet publish)
-Verdun1916.exe
-
 # Python cache
 __pycache__/
 *.pyc
