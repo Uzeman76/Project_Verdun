@@ -1,0 +1,19 @@
+# .NET build & publish outputs
+bin/
+obj/
+publish/
+*.user
+*.suo
+*.cache
+.vs/
+
+# Standalone compiled executable (64+ MB, rebuildable via dotnet publish)
+Verdun1916.exe
+
+# Python cache
+__pycache__/
+*.pyc
+
+# OS / Editor
+.DS_Store
+Thumbs.db

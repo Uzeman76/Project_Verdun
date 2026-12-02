@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Verdun 1916 : Ceux Qui Restent</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <!-- Couche de décor illustré + particules d'ambiance -->
+  <div id="stage-backdrop" aria-hidden="true">
+    <div id="bg-layer-a" class="bg-layer active"></div>
+    <div id="bg-layer-b" class="bg-layer"></div>
+    <canvas id="weather-canvas"></canvas>
+    <div class="comic-vignette"></div>
+    <div class="halftone-overlay"></div>
+  </div>
+
+  <!-- Notifications façon Telltale ("Henri s'en souviendra...") -->
+  <div id="memory-toasts" aria-live="polite"></div>
+
+  <!-- ==================================================================== -->
+  <!-- ÉCRAN TITRE                                                          -->
+  <!-- ==================================================================== -->
+  <main id="title-screen" class="screen active" tabindex="-1">
+    <div class="title-panel comic-box">
+      <div class="title-stamp">FÉVRIER — JUIN 1916 • RÉCIT INTERACTIF À CHOIX MULTIPLES</div>
+      <h1 class="game-logo">VERDUN 1916</h1>
+      <p class="game-subtitle">CEUX QUI RESTENT</p>
+      <p class="title-pitch">
+        Chaque parole forge une alliance ou une rancœur. Chaque seconde sous les obus décide qui reverra l'aube.
+      </p>
+
+      <div class="Setup-row">
+        <label for="player-name-input" class="setup-label">Prénom de votre soldat (151e RI) :</label>
+        <input id="player-name-input" type="text" maxlength="18" value="Julien" autocomplete="off" spellcheck="false">
+      </div>
+
+      <div class="title-actions">
+        <button id="btn-new-game" type="button" class="btn-comic primary">
+          <span class="btn-diamond">◆</span> NOUVELLE CAMPAGNE
+        </button>
+        <button id="btn-continue-game" type="button" class="btn-comic" hidden>
+          <span class="btn-diamond">◆</span> REPRENDRE LA PARTIE
+        </button>
+        <div class="title-secondary-row">
+          <button id="btn-title-codex" type="button" class="btn-comic subtle">LES VISAGES DE VERDUN</button>
+          <button id="btn-title-settings" type="button" class="btn-comic subtle">OPTIONS</button>
+          <button id="btn-quit" type="button" class="btn-comic danger-subtle">QUITTER</button>
+        </div>
+      </div>
+
+      <p class="title-hint">Raccourcis : <code>1–4</code> pour choisir • <code>Espace</code> pour avancer • <code>F11</code> plein écran</p>
+    </div>
+  </main>
+
+  <!-- ==================================================================== -->
+  <!-- ÉCRAN DE JEU PRINCIPAL                                               -->
+  <!-- ==================================================================== -->
+  <section id="game-screen" class="screen" aria-label="Scène narrative" tabindex="-1" hidden>
+    <!-- Barre supérieure -->
+    <header class="hud-topbar">
+      <div class="chapter-plaque comic-box-sm">
+        <span id="hud-act" class="hud-act">ACTE I</span>
+        <span class="hud-sep">•</span>
+        <span id="hud-location" class="hud-location">Bois des Caures</span>
+        <span class="hud-sep">•</span>
+        <span id="hud-date" class="hud-date">21 février 1916</span>
+      </div>
+
+      <nav class="hud-controls" aria-label="Commandes de jeu">
+        <button id="btn-open-romance" type="button" class="hud-btn hud-btn-heart" title="Carnet des Cœurs & Romances (Touche C)">
+          <span>♥ Romances</span>
+        </button>
+        <button id="btn-open-codex" type="button" class="hud-btn" title="Carnet & Relations (Touche R)">
+          <span>Carnet &amp; Liens</span>
+        </button>
+        <button id="btn-open-history" type="button" class="hud-btn" title="Journal des scènes (Touche H)">
+          <span>Journal</span>
+        </button>
+        <button id="btn-toggle-particles" type="button" class="hud-btn" title="Mettre en pause ou reprendre les particules météo">
+          <span id="particles-label">Météo : Active</span>
+        </button>
+        <button id="btn-toggle-audio" type="button" class="hud-btn" title="Activer/Couper le son (Touche M)">
+          <span id="audio-label">Son : Activé</span>
+        </button>
+        <button id="btn-open-settings" type="button" class="hud-btn" title="Options">
+          <span>Options</span>
+        </button>
+        <button id="btn-return-menu" type="button" class="hud-btn" title="Retour au menu principal">
+          <span>Menu</span>
+        </button>
+      </nav>
+    </header>
+
+    <!-- Zone centrale : Portrait BD 3D temps réel de l'interlocuteur -->
+    <div class="stage-center">
+      <aside id="speaker-card" class="speaker-card comic-box" hidden>
+        <div class="portrait-frame portrait-3d-frame">
+          <canvas id="speaker-canvas-3d" class="portrait-canvas-3d" aria-hidden="true"></canvas>
+          <img id="speaker-portrait" src="assets/char_henri.png" alt="" hidden>
+          <div class="portrait-ink-border"></div>
+        </div>
+        <div class="speaker-meta">
+          <div id="speaker-name" class="speaker-name">Caporal Henri</div>
+          <div id="speaker-role" class="speaker-role">Vétéran du 151e RI</div>
+          <div id="speaker-relation-pill" class="relation-pill">Fraternité naissante</div>
+        </div>
+      </aside>
+    </div>
+
+    <!-- Zone inférieure : Boîte narrative + Timer Telltale + Choix multiples -->
+    <div class="dialogue-dock">
+      <!-- Compte à rebours sous pression façon Telltale -->
+      <div id="timer-bar-wrap" class="timer-bar-wrap" hidden>
+        <div class="timer-label">DÉCISION IMMÉDIATE SOUS LE FEU</div>
+        <div class="timer-track">
+          <div id="timer-fill" class="timer-fill"></div>
+        </div>
+      </div>
+
+      <!-- Panneau de texte BD -->
+      <article id="dialogue-panel" class="dialogue-panel comic-box">
+        <div id="dialogue-speaker-tag" class="dialogue-speaker-tag" hidden>HENRI</div>
+        <p id="dialogue-text" class="dialogue-text"></p>
+        <div class="dialogue-footer">
+          <span id="autosave-indicator" class="autosave-indicator">✦ Sauvegarde auto</span>
+          <button id="btn-next" type="button" class="btn-next" hidden>
+            CONTINUER <span aria-hidden="true">▸</span>
+          </button>
+        </div>
+      </article>
+
+      <!-- Atelier de correspondance (lettre interactive) -->
+      <div id="letter-composer" class="letter-composer comic-box" hidden>
+        <div class="letter-composer-header">
+          <span class="letter-badge">✒ CORRESPONDANCE DU FRONT</span>
+          <h2 id="letter-title" class="letter-title">Réponse</h2>
+        </div>
+        <div id="letter-sections" class="letter-sections"></div>
+        <div id="letter-preview" class="letter-preview"></div>
+        <div class="letter-actions">
+          <button id="btn-send-letter" type="button" class="btn-comic primary">
+            <span class="btn-diamond">✉</span> ENVOYER LA LETTRE AU VAGUEMESTRE
+          </button>
+        </div>
+      </div>
+
+      <!-- Liste des choix façon Telltale -->
+      <div id="choices-container" class="choices-container" role="group" aria-label="Vos choix possibles"></div>
+    </div>
+  </section>
+
+  <!-- ==================================================================== -->
+  <!-- ÉCRAN BILAN FINAL FAÇON TELLTALE ("VOS CHOIX & DESTINS")             -->
+  <!-- ==================================================================== -->
+  <section id="summary-screen" class="screen" aria-labelledby="summary-heading" tabindex="-1" hidden>
+    <div class="summary-wrapper comic-box">
+      <div class="summary-header">
+        <div class="title-stamp">FIN DE LA CAMPAGNE • ARCHIVES DU 151e R.I.</div>
+        <h1 id="summary-heading" class="summary-title">CEUX QUI RESTENT</h1>
+        <p id="summary-ending-badge" class="summary-ending-badge"></p>
+      </div>
+
+      <div id="summary-epilogue-box" class="summary-epilogue-box"></div>
+
+      <h2 class="section-subtitle">DESTIN DES PERSONNAGES RENCONTRÉS</h2>
+      <div id="summary-fates-grid" class="fates-grid"></div>
+
+      <div class="summary-columns">
+        <div class="summary-col">
+          <h2 class="section-subtitle">VOS DÉCISIONS DÉCISIVES</h2>
+          <ul id="summary-choices-list" class="summary-list"></ul>
+        </div>
+        <div class="summary-col">
+          <h2 class="section-subtitle">PROFIL MORAL DU SOLDAT</h2>
+          <div id="summary-stats-box" class="stats-bars"></div>
+        </div>
+      </div>
+
+      <div class="summary-actions">
+        <button id="btn-replay" type="button" class="btn-comic primary">
+          <span class="btn-diamond">◆</span> EXPLORER UN AUTRE EMBRANCHEMENT
+        </button>
+        <button id="btn-summary-menu" type="button" class="btn-comic">
+          RETOUR AU MENU PRINCIPAL
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================================================================== -->
+  <!-- DIALOGUES NATIFS (<dialog closedby="any">)                           -->
+  <!-- ==================================================================== -->
+  <dialog id="codex-dialog" class="modal-comic" closedby="any" aria-labelledby="codex-title">
+    <div class="modal-inner">
+      <header class="modal-header">
+        <h1 id="codex-title">CARNET DE CAMPAGNE &amp; RELATIONS</h1>
+        <form method="dialog">
+          <button type="submit" class="btn-close-modal" autofocus aria-label="Fermer le carnet">✕</button>
+        </form>
+      </header>
+      <div id="codex-stats-strip" class="codex-stats-strip"></div>
+      <div id="codex-characters-list" class="codex-grid"></div>
+      <div class="codex-memories-section">
+        <h2>MÉMOIRE DES TRANCHÉES (« ILS S'EN SOUVIENDRONT »)</h2>
+        <ul id="codex-memories-list" class="memories-log"></ul>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog id="romance-dialog" class="modal-comic" closedby="any" aria-labelledby="romance-title">
+    <div class="modal-inner">
+      <header class="modal-header">
+        <h1 id="romance-title">♥ CARNET DES CŒURS &amp; CORRESPONDANCES</h1>
+        <form method="dialog">
+          <button type="submit" class="btn-close-modal" autofocus aria-label="Fermer le carnet des cœurs">✕</button>
+        </form>
+      </header>
+      <p id="romance-summary-banner" class="romance-summary-banner"></p>
+      <div id="romance-cards-grid" class="romance-cards-grid"></div>
+      <div id="romance-letters-section" class="codex-memories-section">
+        <h2>LETTRES ENVOYÉES AU FRONT</h2>
+        <div id="romance-letters-list" class="romance-letters-list"></div>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog id="history-dialog" class="modal-comic" closedby="any" aria-labelledby="history-title">
+    <div class="modal-inner">
+      <header class="modal-header">
+        <h1 id="history-title">JOURNAL DES DIALOGUES</h1>
+        <form method="dialog">
+          <button type="submit" class="btn-close-modal" autofocus aria-label="Fermer le journal">✕</button>
+        </form>
+      </header>
+      <div id="history-entries" class="history-entries"></div>
+    </div>
+  </dialog>
+
+  <dialog id="settings-dialog" class="modal-comic modal-sm" closedby="any" aria-labelledby="settings-title">
+    <div class="modal-inner">
+      <header class="modal-header">
+        <h1 id="settings-title">OPTIONS DE JEU</h1>
+        <form method="dialog">
+          <button type="submit" class="btn-close-modal" autofocus aria-label="Fermer les options">✕</button>
+        </form>
+      </header>
+      <div class="settings-body">
+        <label class="setting-row">
+          <span>Volume de l'ambiance sonore</span>
+          <input id="opt-volume" type="range" min="0" max="100" value="65">
+        </label>
+        <label class="setting-row">
+          <span>Choix chronométrés sous le feu (façon Telltale)</span>
+          <input id="opt-timers" type="checkbox" checked>
+        </label>
+        <label class="setting-row">
+          <span>Effets météo animés (neige, pluie, braises)</span>
+          <input id="opt-particles" type="checkbox" checked>
+        </label>
+        <div class="setting-row">
+          <span>Affichage fenêtre Windows</span>
+          <button id="btn-fullscreen" type="button" class="btn-comic subtle">PLEIN ÉCRAN (F11)</button>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
+  <script src="story.js"></script>
+  <script src="audio.js"></script>
+  <script src="portrait3d.js"></script>
+  <script src="engine.js"></script>
+</body>
+</html>
