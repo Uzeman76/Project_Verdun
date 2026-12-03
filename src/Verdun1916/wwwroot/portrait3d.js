@@ -5,8 +5,8 @@
 // ============================================================================
 
 (() => {
-  const GRID = 110;          // Subdivision du maillage (111 x 111 sommets)
-  const DEPTH_SCALE = 0.42;  // Amplitude du relief
+  const GRID = 96;           // Subdivision du maillage (97 x 97 sommets)
+  const DEPTH_SCALE = 0.34;  // Amplitude du relief 3D
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 
   const VS = `
@@ -22,10 +22,12 @@
     varying float vDepth;
     void main() {
       vec3 p = aPos;
-      float chest = smoothstep(-0.05, -0.85, p.y);
+      // Respiration naturelle du buste tout en gardant les pieds ancrés au sol
+      float torso = smoothstep(-0.65, -0.05, p.y) * (1.0 - smoothstep(0.35, 0.78, p.y));
+      float upper = smoothstep(-0.75, 0.25, p.y);
       float wave = sin(uTime * 1.55);
-      p.z += wave * 0.016 * chest * uBreath;
-      p.y += wave * 0.007 * uBreath * (1.0 - chest * 0.6);
+      p.z += wave * 0.014 * torso * uBreath;
+      p.y += wave * 0.006 * upper * uBreath;
       vUV = aUV;
       vDepth = aPos.z;
       vN = uNormalMat * aNormal;
@@ -38,6 +40,7 @@
     uniform sampler2D uTex;
     uniform vec3 uLightDir;
     uniform vec3 uRim;
+    uniform vec3 uAmbient;
     uniform float uFade;
     uniform float uWarmth;
     varying vec2 vUV;
@@ -45,13 +48,14 @@
     varying float vDepth;
     void main() {
       vec4 c = texture2D(uTex, vUV);
+      if (c.a < 0.08) discard;
       vec3 n = normalize(vN);
       float diff = max(dot(n, normalize(uLightDir)), 0.0);
-      float toon = 0.70 + 0.42 * smoothstep(0.12, 0.7, diff);
-      float rim = pow(1.0 - clamp(n.z, 0.0, 1.0), 2.4) * smoothstep(0.04, 0.16, vDepth);
-      vec3 col = c.rgb * toon + uRim * rim * 0.65;
-      col += vec3(0.10, 0.03, 0.05) * uWarmth * smoothstep(0.1, 0.3, vDepth);
-      gl_FragColor = vec4(col, uFade);
+      float toon = 0.74 + 0.36 * smoothstep(0.12, 0.72, diff);
+      float rim = pow(1.0 - clamp(n.z, 0.0, 1.0), 2.3) * smoothstep(0.03, 0.14, vDepth);
+      vec3 col = c.rgb * toon * uAmbient + uRim * rim * 0.55;
+      col += vec3(0.10, 0.03, 0.05) * uWarmth * smoothstep(0.08, 0.28, vDepth);
+      gl_FragColor = vec4(col, c.a * uFade);
     }
   `;
 
@@ -107,9 +111,12 @@
       this.current = null;
       this.yaw = 0; this.pitch = 0;
       this.targetYaw = 0; this.targetPitch = 0;
+      this.baseYaw = 0; this.targetBaseYaw = 0;
+      this.speaking = false;
       this.entry = 1; // 0 -> 1 animation d'entrée
       this.fade = 1;
       this.rim = [0.85, 0.6, 0.3];
+      this.ambient = [1.0, 0.98, 0.95];
       this.warmth = 0;
       this.start = performance.now();
       this.visible = false;
@@ -160,6 +167,7 @@
           uTex: gl.getUniformLocation(prog, "uTex"),
           uLightDir: gl.getUniformLocation(prog, "uLightDir"),
           uRim: gl.getUniformLocation(prog, "uRim"),
+          uAmbient: gl.getUniformLocation(prog, "uAmbient"),
           uFade: gl.getUniformLocation(prog, "uFade"),
           uWarmth: gl.getUniformLocation(prog, "uWarmth")
         };
@@ -181,7 +189,7 @@
       return img;
     }
 
-    buildMesh(depthImg) {
+    buildMesh(depthImg, meshAspect = 1) {
       const gl = this.gl;
       const N = GRID + 1;
       const cvs = document.createElement("canvas");
@@ -197,16 +205,17 @@
 
       const verts = new Float32Array(N * N * 8);
       let o = 0;
-      const step = 2 / GRID;
+      const stepX = (2 * meshAspect) / GRID;
+      const stepY = 2 / GRID;
       for (let y = 0; y < N; y++) {
         for (let x = 0; x < N; x++) {
           const z = depthAt(x, y);
-          const dzdx = (depthAt(x + 1, y) - depthAt(x - 1, y)) / (2 * step);
-          const dzdy = (depthAt(x, y - 1) - depthAt(x, y + 1)) / (2 * step);
+          const dzdx = (depthAt(x + 1, y) - depthAt(x - 1, y)) / (2 * stepX);
+          const dzdy = (depthAt(x, y - 1) - depthAt(x, y + 1)) / (2 * stepY);
           let nx = -dzdx, ny = -dzdy, nz = 1;
           const len = Math.hypot(nx, ny, nz);
-          verts[o++] = -1 + x * step;
-          verts[o++] = 1 - y * step;
+          verts[o++] = -meshAspect + x * stepX;
+          verts[o++] = 1 - y * stepY;
           verts[o++] = z;
           verts[o++] = nx / len;
           verts[o++] = ny / len;
@@ -281,6 +290,51 @@
       }
     }
 
+    /** Charge un personnage généré dynamiquement (corps entier transparent + depth map). */
+    setCanvasTextures(id, colorCanvas, depthCanvas, accentHex = "#6ea4c9", playEntry = false, forceRebuild = true) {
+      if (this.fallbackImg) {
+        try {
+          this.fallbackImg.src = colorCanvas.toDataURL("image/png");
+        } catch (_) {}
+      }
+      if (!this.ok) return;
+
+      const gl = this.gl;
+      const alreadyLoaded = this.texCache.has(id) && this.meshCache.has(id);
+      if (!alreadyLoaded || forceRebuild) {
+        if (this.texCache.has(id)) gl.deleteTexture(this.texCache.get(id));
+        if (this.meshCache.has(id)) {
+          const oldMesh = this.meshCache.get(id);
+          gl.deleteBuffer(oldMesh.vbo);
+          gl.deleteBuffer(oldMesh.ibo);
+        }
+        const meshAspect = (colorCanvas.width && colorCanvas.height)
+          ? colorCanvas.width / colorCanvas.height
+          : 1;
+        this.texCache.set(id, this.buildTexture(colorCanvas));
+        this.meshCache.set(id, this.buildMesh(depthCanvas, meshAspect));
+      }
+
+      const isSame = this.current && this.current.id === id;
+      this.current = { id, tex: this.texCache.get(id), mesh: this.meshCache.get(id) };
+      this.rim = this.hexToRgb(accentHex || "#6ea4c9");
+      this.canvas.hidden = false;
+      if (this.fallbackImg) this.fallbackImg.hidden = true;
+      if ((playEntry || !isSame) && !reducedMotion.matches) {
+        this.entry = 0;
+        this.fade = 0;
+      } else {
+        this.entry = 1;
+        this.fade = 1;
+      }
+    }
+
+    setAmbientTint(rgb) {
+      if (Array.isArray(rgb) && rgb.length === 3) this.ambient = rgb;
+    }
+
+    setBaseYaw(rad) { this.targetBaseYaw = rad || 0; }
+    setSpeaking(active) { this.speaking = Boolean(active); }
     setWarmth(w) { this.warmth = w; }
     setVisible(v) { this.visible = v; }
 
@@ -312,12 +366,17 @@
       const e = 1 - Math.pow(1 - this.entry, 3);
       const entryYaw = (1 - e) * -1.15;
 
-      const idleYaw = still ? 0 : Math.sin(t * 0.45) * 0.05;
-      const idlePitch = still ? 0 : Math.sin(t * 0.33) * 0.025;
+      const idleYaw = still ? 0 : Math.sin(t * (this.speaking ? 0.95 : 0.45)) * (this.speaking ? 0.065 : 0.045);
+      const idlePitch = still ? 0 : Math.sin(t * (this.speaking ? 2.6 : 0.33)) * (this.speaking ? 0.032 : 0.022);
       this.yaw += (this.targetYaw - this.yaw) * 0.08;
       this.pitch += (this.targetPitch - this.pitch) * 0.08;
+      this.baseYaw += (this.targetBaseYaw - this.baseYaw) * 0.1;
 
-      const model = modelMatrix(this.yaw + idleYaw + entryYaw, this.pitch + idlePitch, -3.95 - (1 - e) * 0.6);
+      const model = modelMatrix(
+        this.yaw + this.baseYaw + idleYaw + entryYaw,
+        this.pitch + idlePitch,
+        -4.15 - (1 - e) * 0.55 + (this.speaking ? 0.12 : 0)
+      );
       const proj = perspective((30 * Math.PI) / 180, this.canvas.width / this.canvas.height, 0.1, 20);
       const mvp = multiply(proj, model);
 
@@ -340,9 +399,10 @@
       gl.uniformMatrix3fv(L.uNormalMat, false, normalMat3(model));
       gl.uniform1f(L.uTime, t);
       gl.uniform1f(L.uBreath, still ? 0 : 1);
-      // La lumière suit le regard du joueur
-      gl.uniform3f(L.uLightDir, -this.targetYaw * 2.2 + 0.35, -this.targetPitch * 2 + 0.55, 0.9);
+      // La lumière suit le regard du joueur et s'adapte à l'ambiance de la scène
+      gl.uniform3f(L.uLightDir, -this.targetYaw * 2.0 + 0.35, -this.targetPitch * 1.8 + 0.55, 0.92);
       gl.uniform3f(L.uRim, this.rim[0], this.rim[1], this.rim[2]);
+      gl.uniform3f(L.uAmbient, this.ambient[0], this.ambient[1], this.ambient[2]);
       gl.uniform1f(L.uFade, this.fade);
       gl.uniform1f(L.uWarmth, this.warmth);
 

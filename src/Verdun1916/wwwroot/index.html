@@ -32,8 +32,18 @@
       </p>
 
       <div class="Setup-row">
-        <label for="player-name-input" class="setup-label">Prénom de votre soldat (151e RI) :</label>
-        <input id="player-name-input" type="text" maxlength="18" value="Julien" autocomplete="off" spellcheck="false">
+        <div class="title-avatar-mini" id="title-avatar-trigger" title="Personnaliser votre soldat">
+          <img id="title-avatar-thumb" src="" alt="Votre avatar">
+        </div>
+        <div class="setup-name-group">
+          <label for="player-name-input" class="setup-label">Prénom de votre soldat (151e RI) :</label>
+          <div class="setup-input-line">
+            <input id="player-name-input" type="text" maxlength="18" value="Julien" autocomplete="off" spellcheck="false">
+            <button id="btn-title-avatar" type="button" class="btn-comic subtle btn-avatar-launch">
+              ✦ CRÉER MON AVATAR
+            </button>
+          </div>
+        </div>
       </div>
 
       <div class="title-actions">
@@ -70,6 +80,9 @@
       </div>
 
       <nav class="hud-controls" aria-label="Commandes de jeu">
+        <button id="btn-open-avatar" type="button" class="hud-btn hud-btn-avatar" title="Personnaliser votre avatar (Touche A)">
+          <span>✦ Avatar</span>
+        </button>
         <button id="btn-open-romance" type="button" class="hud-btn hud-btn-heart" title="Carnet des Cœurs & Romances (Touche C)">
           <span>♥ Romances</span>
         </button>
@@ -94,20 +107,38 @@
       </nav>
     </header>
 
-    <!-- Zone centrale : Portrait BD 3D temps réel de l'interlocuteur -->
+    <!-- Zone centrale : Personnages 3D corps entier intégrés sans cadre dans le décor -->
     <div class="stage-center">
-      <aside id="speaker-card" class="speaker-card comic-box" hidden>
-        <div class="portrait-frame portrait-3d-frame">
-          <canvas id="speaker-canvas-3d" class="portrait-canvas-3d" aria-hidden="true"></canvas>
-          <img id="speaker-portrait" src="assets/char_henri.png" alt="" hidden>
-          <div class="portrait-ink-border"></div>
-        </div>
-        <div class="speaker-meta">
-          <div id="speaker-name" class="speaker-name">Caporal Henri</div>
-          <div id="speaker-role" class="speaker-role">Vétéran du 151e RI</div>
-          <div id="speaker-relation-pill" class="relation-pill">Fraternité naissante</div>
-        </div>
-      </aside>
+      <div id="conversation-stage" class="conversation-stage">
+        <!-- Avatar 3D corps entier du joueur -->
+        <aside id="player-card" class="character-actor player-actor">
+          <div class="actor-body-wrap">
+            <div id="player-speaking-badge" class="speaking-badge" hidden>À VOUS DE RÉPONDRE</div>
+            <canvas id="player-canvas-3d" class="actor-canvas-3d" aria-hidden="true"></canvas>
+            <img id="player-portrait" class="actor-fallback-img" src="" alt="Votre avatar" hidden>
+            <div class="actor-ground-shadow" aria-hidden="true"></div>
+          </div>
+          <div class="actor-nameplate">
+            <div id="player-stage-name" class="speaker-name">Julien</div>
+            <div class="speaker-role">151e RI • Vous</div>
+          </div>
+        </aside>
+
+        <!-- Interlocuteur 3D corps entier -->
+        <aside id="speaker-card" class="character-actor npc-actor" hidden>
+          <div class="actor-body-wrap">
+            <div id="speaker-speaking-badge" class="speaking-badge" hidden>EN TRAIN DE PARLER</div>
+            <canvas id="speaker-canvas-3d" class="actor-canvas-3d" aria-hidden="true"></canvas>
+            <img id="speaker-portrait" class="actor-fallback-img" src="assets/char_henri.png" alt="" hidden>
+            <div class="actor-ground-shadow" aria-hidden="true"></div>
+          </div>
+          <div class="actor-nameplate">
+            <div id="speaker-name" class="speaker-name">Caporal Henri</div>
+            <div id="speaker-role" class="speaker-role">Vétéran du 151e RI</div>
+            <div id="speaker-relation-pill" class="relation-pill">Fraternité naissante</div>
+          </div>
+        </aside>
+      </div>
     </div>
 
     <!-- Zone inférieure : Boîte narrative + Timer Telltale + Choix multiples -->
@@ -302,9 +333,40 @@
     </div>
   </dialog>
 
+  <dialog id="avatar-dialog" class="modal-comic modal-avatar" closedby="any" aria-labelledby="avatar-title">
+    <div class="modal-inner">
+      <header class="modal-header">
+        <h1 id="avatar-title">✦ ATELIER DU SOLDAT — CRÉER VOTRE AVATAR 3D</h1>
+        <form method="dialog">
+          <button type="submit" class="btn-close-modal" autofocus aria-label="Fermer l'atelier d'avatar">✕</button>
+        </form>
+      </header>
+      <div class="avatar-editor-layout">
+        <div class="avatar-preview-pane">
+          <div class="avatar-preview-stage">
+            <canvas id="avatar-preview-canvas" class="actor-canvas-3d" aria-hidden="true"></canvas>
+            <img id="avatar-preview-img" class="actor-fallback-img" src="" alt="Aperçu de votre avatar" hidden>
+            <div class="actor-ground-shadow" aria-hidden="true"></div>
+          </div>
+          <p class="avatar-preview-hint">Aperçu 3D corps entier — bougez la souris</p>
+          <div class="avatar-name-box">
+            <label for="avatar-name-input" class="setup-label">Prénom du soldat :</label>
+            <input id="avatar-name-input" type="text" maxlength="18" value="Julien" autocomplete="off" spellcheck="false">
+          </div>
+          <div class="avatar-preview-actions">
+            <button id="btn-avatar-random" type="button" class="btn-comic subtle">🎲 ALÉATOIRE</button>
+            <button id="btn-avatar-save" type="button" class="btn-comic primary">✓ VALIDER MON AVATAR</button>
+          </div>
+        </div>
+        <div id="avatar-controls-pane" class="avatar-controls-pane"></div>
+      </div>
+    </div>
+  </dialog>
+
   <script src="story.js"></script>
   <script src="audio.js"></script>
   <script src="portrait3d.js"></script>
+  <script src="avatar.js"></script>
   <script src="shooter.js"></script>
   <script src="engine.js"></script>
 </body>
