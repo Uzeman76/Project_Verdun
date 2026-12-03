@@ -1570,7 +1570,7 @@
       mood: "combat",
       sfx: "whistle_explosion",
       speaker: (s) => (s.flags.henriAlive ? "henri" : s.flags.lieutenantAlive ? "lieutenant" : null),
-      text: "Des silhouettes *feldgrau* surgissent déjà des entonnoirs au bas de la pente ! Vous saisissez votre fusil Lebel à l'embrasure bétonnée : « Vise les casques, {{playerName}} ! Ne les laisse pas atteindre les barbelés ! » (Visez à la souris, clic gauche pour tirer, clic droit ou touche R pour recharger)",
+      text: "Des silhouettes *feldgrau* surgissent déjà des entonnoirs au bas de la pente ! Vous saisissez votre fusil Lebel à l'embrasure bétonnée : « Vise les casques, {{playerName}} ! Ne les laisse pas atteindre les barbelés — et baisse-toi s'ils épaulent ! » (Clic gauche : tirer • Clic droit / R : recharger • Attention : 3 touches ennemies et c'est la mort)",
       next: "act5_defense_shooter"
     },
 
@@ -1726,6 +1726,27 @@
         }
         s.flags.endingId = "court_martial_survivor";
         return `Vous avez sauvé vos camarades d'une mort certaine — mais Saint-Clair, ulcéré par l'abandon d'une position conquise, a exigé un rapport disciplinaire implacable.\n\nVersé dans un bataillon disciplinaire jusqu'à la fin du conflit, vous avez payé au prix fort le choix de la vie contre le dogme.${romanceEpilogue(s, true)}`;
+      }
+    },
+
+    epilogue_shooter_death: {
+      act: "ÉPILOGUE — MORT AU CHAMP D'HONNEUR",
+      location: "Embrasure de la casemate — Fleury-devant-Douaumont",
+      date: "23 mai 1916 — 05h03",
+      bg: "assets/bg_assault.png",
+      weather: "embers",
+      mood: "emotional",
+      isEnding: true,
+      speaker: null,
+      text: (s) => {
+        s.flags.playerAlive = false;
+        s.flags.endingId = "fallen_at_fleury";
+        const witness = s.flags.henriAlive
+          ? "Henri s'est jeté à genoux près de vous dans la poussière de béton en criant votre prénom"
+          : s.flags.lieutenantAlive
+          ? "Le lieutenant de Saint-Clair a fermé vos paupières d'un geste grave"
+          : "Vos derniers camarades vous ont couvert de votre capote horizon-bleu";
+        return `Une dernière détonation claque contre le linteau de l'embrasure. Frappé de plein fouet en défendant le créneau de Fleury, vous glissez lentement le long du mur bétonné tandis que votre fusil Lebel résonne sur les dalles.\n\n${witness}. Votre nom rejoint la longue liste des soldats du 151e tombés face à Douaumont.${romanceEpilogue(s, false)}`;
       }
     }
   };

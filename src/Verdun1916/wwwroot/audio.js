@@ -345,6 +345,22 @@ class VerdunAudioEngine {
       return;
     }
 
+    if (type === "enemy_shot") {
+      // Sharp incoming bullet whiz + heavy thud
+      const osc = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      osc.type = "sawtooth";
+      osc.frequency.setValueAtTime(620, now);
+      osc.frequency.exponentialRampToValueAtTime(95, now + 0.16);
+      g.gain.setValueAtTime(0.28, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+      osc.connect(g);
+      g.connect(this.sfxGain);
+      osc.start(now);
+      osc.stop(now + 0.19);
+      return;
+    }
+
     if (type === "rumble" || type === "explosion" || type === "whistle_explosion") {
       let delay = 0;
       if (type === "whistle_explosion") {

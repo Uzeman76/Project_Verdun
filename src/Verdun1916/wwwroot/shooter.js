@@ -29,9 +29,12 @@
       this.shotsHit = 0;
       this.ammo = 8;
       this.maxAmmo = 8;
+      this.lives = 3;
+      this.maxLives = 3;
       this.reloadingUntil = 0;
       this.recoil = 0;
       this.muzzleFlash = 0;
+      this.damageFlash = 0;
 
       this.mouseX = 0.5;
       this.mouseY = 0.5;
@@ -98,9 +101,11 @@
       this.shotsFired = 0;
       this.shotsHit = 0;
       this.ammo = this.maxAmmo;
+      this.lives = this.maxLives;
       this.reloadingUntil = 0;
       this.recoil = 0;
       this.muzzleFlash = 0;
+      this.damageFlash = 0;
       this.targets = [];
       this.effects = [];
       this.popups = [];
@@ -312,6 +317,7 @@
           bobPhase: Math.random() * 6
         });
       } else {
+        const holdTime = kind === "officer" ? 1.85 : 2.65;
         this.targets.push({
           kind,
           lane,
@@ -320,7 +326,8 @@
           vx: 0,
           pop: 0,
           state: "rising",
-          hold: kind === "officer" ? 1.55 : 2.35,
+          hold: holdTime,
+          holdMax: holdTime,
           ttl: 4.5
         });
       }
@@ -338,6 +345,7 @@
       this.timeLeft = Math.max(0, this.timeLeft - dt);
       this.recoil = Math.max(0, this.recoil - dt * 5.5);
       this.muzzleFlash = Math.max(0, this.muzzleFlash - dt * 11);
+      this.damageFlash = Math.max(0, this.damageFlash - dt * 2.4);
 
       this.spawnTimer -= dt;
       if (this.spawnTimer <= 0) {
@@ -352,7 +360,10 @@
           if (t.pop >= 1) t.state = "aiming";
         } else if (t.state === "aiming") {
           t.hold -= dt;
-          if (t.hold <= 0) t.state = "ducking";
+          if (t.hold <= 0) {
+            this.enemyFire(t);
+            t.state = "ducking";
+          }
         } else if (t.state === "ducking") {
           t.pop = Math.max(0, t.pop - dt * 2.8);
           if (t.pop <= 0) t.dead = true;
@@ -389,9 +400,26 @@
 
       this.updateHud();
 
-      if (this.timeLeft <= 0) {
+      if (this.lives <= 0 || this.timeLeft <= 0) {
         this.finish();
       }
+    }
+
+    enemyFire(t) {
+      if (!this.running || this.lives <= 0) return;
+      this.lives = Math.max(0, this.lives - 1);
+      this.damageFlash = 1.0;
+      this.recoil = 1.3;
+      AUDIO.playSfx("enemy_shot");
+
+      this.popups.push({
+        x: t.x,
+        y: t.y - 0.12,
+        text: "TIR ENNEMI ! -1 VIE",
+        color: "#ff5c52",
+        life: 1.05
+      });
+      this.updateHud();
     }
 
     finish() {
@@ -399,7 +427,10 @@
       const accuracy = this.shotsFired > 0 ? Math.round((this.shotsHit / this.shotsFired) * 100) : 0;
       let outcome = "held";
       let rankTitle = "DÉFENSEUR DE FLEURY";
-      if (this.kills >= 12 || this.score >= 1600) {
+      if (this.lives <= 0) {
+        outcome = "dead";
+        rankTitle = "MORT AU CHAMP D'HONNEUR";
+      } else if (this.kills >= 12 || this.score >= 1600) {
         outcome = "ace";
         rankTitle = "TIREUR D'ÉLITE DU 151e R.I.";
       } else if (this.kills < 5) {
@@ -411,6 +442,7 @@
         score: this.score,
         kills: this.kills,
         headshots: this.headshots,
+        livesLeft: this.lives,
         accuracy,
         outcome,
         rankTitle
@@ -418,6 +450,7 @@
 
       this.hud.resultTitle.textContent = rankTitle;
       this.hud.resultStats.innerHTML = `
+        <div><span>Vies restantes</span><strong>${this.lives} / ${this.maxLives}</strong></div>
         <div><span>Assaillants neutralisés</span><strong>${this.kills}</strong></div>
         <div><span>Tirs au casque</span><strong>${this.headshots}</strong></div>
         <div><span>Précision</span><strong>${accuracy}%</strong></div>
@@ -443,6 +476,14 @@
         this.hud.ammoText.textContent = "RECHARGEMENT...";
       } else {
         this.hud.ammoText.textContent = `${this.ammo} / ${this.maxAmmo}`;
+      }
+
+      if (this.hud.livesWrap) {
+        let hearts = "";
+        for (let i = 0; i < this.maxLives; i++) {
+          hearts += `<span class="life-heart ${i < this.lives ? "alive" : "lost"}">♥</span>`;
+        }
+        this.hud.livesWrap.innerHTML = hearts;
       }
 
       if (this.hud.bulletsWrap) {
@@ -535,6 +576,16 @@
 
       // Casemate firing-slit vignette frame + Lebel barrel & muzzle flash
       this.drawCasemateFrame(ctx, W, H);
+
+      // Red blood/damage flash when hit by enemy fire
+      if (this.damageFlash > 0) {
+        const grad = ctx.createRadialGradient(W / 2, H / 2, W * 0.22, W / 2, H / 2, W * 0.65);
+        grad.addColorStop(0, "rgba(180, 20, 18, 0)");
+        grad.addColorStop(1, `rgba(195, 22, 18, ${(this.damageFlash * 0.72).toFixed(2)})`);
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, W, H);
+      }
+
       this.drawReticle(ctx, this.mouseX * W, this.mouseY * H, W);
     }
 
@@ -645,19 +696,32 @@
         ctx.stroke();
       }
 
-      // Rifle barrel pointing when aiming
+      // Rifle barrel pointing when aiming + urgency warning!
       if (t.state === "aiming") {
+        const ratio = Math.max(0, t.hold / (t.holdMax || 2.4));
+        const urgent = ratio < 0.45;
         ctx.strokeStyle = "#161210";
         ctx.lineWidth = 5;
         ctx.beginPath();
         ctx.moveTo(14, 24);
         ctx.lineTo(22, -6);
         ctx.stroke();
-        // Danger glint!
-        ctx.fillStyle = "rgba(255, 196, 92, 0.85)";
+
+        // Danger glint grows & turns crimson right before firing
+        ctx.fillStyle = urgent ? "rgba(255, 68, 56, 0.95)" : "rgba(255, 196, 92, 0.85)";
         ctx.beginPath();
-        ctx.arc(22, -8, 5, 0, Math.PI * 2);
+        ctx.arc(22, -8, urgent ? 9 : 5, 0, Math.PI * 2);
         ctx.fill();
+
+        if (urgent) {
+          ctx.fillStyle = "#ff4d42";
+          ctx.strokeStyle = "#000";
+          ctx.lineWidth = 3;
+          ctx.font = '900 22px "Segoe UI", sans-serif';
+          ctx.textAlign = "center";
+          ctx.strokeText("!", 0, -56);
+          ctx.fillText("!", 0, -56);
+        }
       }
 
       ctx.restore();

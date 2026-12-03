@@ -108,6 +108,7 @@
     btnSummaryMenu: document.getElementById("btn-summary-menu"),
 
     shooterCanvas: document.getElementById("shooter-canvas"),
+    shooterLives: document.getElementById("shooter-lives"),
     shooterScore: document.getElementById("shooter-score"),
     shooterKills: document.getElementById("shooter-kills"),
     shooterTimer: document.getElementById("shooter-timer"),
@@ -241,6 +242,7 @@
 
   const shooter = window.VerdunShooter
     ? new window.VerdunShooter(el.shooterCanvas, {
+        livesWrap: el.shooterLives,
         score: el.shooterScore,
         kills: el.shooterKills,
         timer: el.shooterTimer,
@@ -564,6 +566,13 @@
         onComplete: (summary) => {
           state.flags.shooterOutcome = summary.outcome;
           state.flags.shooterScore = summary.score;
+          if (summary.outcome === "dead") {
+            state.flags.playerAlive = false;
+            state.majorChoices.push("À la casemate de Fleury, vous avez été mortellement touché par les tirs ennemis.");
+            switchScreen(el.gameScreen);
+            renderNode("epilogue_shooter_death");
+            return;
+          }
           if (summary.outcome === "ace") {
             state.stats.sangFroid = clampStat(state.stats.sangFroid + 15);
             state.relations.henri = (state.relations.henri || 0) + 10;
@@ -921,7 +930,8 @@
       verdun_victors: "FIN LÉGENDAIRE — « ON NE PASSE PAS ! »",
       bitter_hold: "FIN DOULOUREUSE — LES CENDRES DE LA VICTOIRE",
       humane_retreat: "FIN HUMANISTE — SAUVER LES VIVANTS AVANT LES PIERRES",
-      court_martial_survivor: "FIN REBELLE — L'HONNEUR DES HOMMES CONTRE LE DOGME"
+      court_martial_survivor: "FIN REBELLE — L'HONNEUR DES HOMMES CONTRE LE DOGME",
+      fallen_at_fleury: "FIN TRAGIQUE — TOMBÉ AU CRÉNEAU DE FLEURY"
     };
 
     const romanceLabel = state.romance.outcome ? ` • ♥ ${state.romance.outcome}` : "";
