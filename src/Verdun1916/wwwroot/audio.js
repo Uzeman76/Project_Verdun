@@ -266,6 +266,85 @@ class VerdunAudioEngine {
       return;
     }
 
+    if (type === "gunshot") {
+      // Sharp Lebel rifle crack + low punch
+      const src = this.ctx.createBufferSource();
+      src.buffer = this.noiseBuffer;
+      const bp = this.ctx.createBiquadFilter();
+      bp.type = "bandpass";
+      bp.frequency.setValueAtTime(1400, now);
+      bp.frequency.exponentialRampToValueAtTime(220, now + 0.18);
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(0.55, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+      src.connect(bp);
+      bp.connect(g);
+      g.connect(this.sfxGain);
+      src.start(now);
+      src.stop(now + 0.26);
+
+      const punch = this.ctx.createOscillator();
+      const pg = this.ctx.createGain();
+      punch.type = "triangle";
+      punch.frequency.setValueAtTime(160, now);
+      punch.frequency.exponentialRampToValueAtTime(42, now + 0.11);
+      pg.gain.setValueAtTime(0.32, now);
+      pg.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+      punch.connect(pg);
+      pg.connect(this.sfxGain);
+      punch.start(now);
+      punch.stop(now + 0.13);
+      return;
+    }
+
+    if (type === "hit_target") {
+      // Metallic helmet ping / impact
+      const osc = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(980, now);
+      osc.frequency.exponentialRampToValueAtTime(420, now + 0.09);
+      g.gain.setValueAtTime(0.18, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
+      osc.connect(g);
+      g.connect(this.sfxGain);
+      osc.start(now);
+      osc.stop(now + 0.12);
+      return;
+    }
+
+    if (type === "reload") {
+      // Two-step bolt action clack
+      [0, 0.16].forEach((offset, i) => {
+        const osc = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        osc.type = "square";
+        osc.frequency.setValueAtTime(i === 0 ? 520 : 680, now + offset);
+        osc.frequency.exponentialRampToValueAtTime(240, now + offset + 0.05);
+        g.gain.setValueAtTime(0.09, now + offset);
+        g.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.06);
+        osc.connect(g);
+        g.connect(this.sfxGain);
+        osc.start(now + offset);
+        osc.stop(now + offset + 0.07);
+      });
+      return;
+    }
+
+    if (type === "empty_click") {
+      const osc = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      osc.type = "square";
+      osc.frequency.setValueAtTime(840, now);
+      g.gain.setValueAtTime(0.07, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.03);
+      osc.connect(g);
+      g.connect(this.sfxGain);
+      osc.start(now);
+      osc.stop(now + 0.04);
+      return;
+    }
+
     if (type === "rumble" || type === "explosion" || type === "whistle_explosion") {
       let delay = 0;
       if (type === "whistle_explosion") {

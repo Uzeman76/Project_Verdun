@@ -1360,3 +1360,135 @@ dialog::backdrop {
   font-style: italic;
   white-space: pre-line;
 }
+
+/* ==========================================================================
+   MINI-JEU DE TIR FAÇON DUCK HUNT (#shooter-screen)
+   ========================================================================== */
+#shooter-screen {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  padding: 12px 18px 18px;
+  gap: 10px;
+}
+
+.shooter-hud {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 10px 16px;
+}
+
+.shooter-hud-group {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+  font-family: var(--font-sans);
+  font-size: 0.9rem;
+}
+
+.shooter-badge {
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  color: var(--brass-bright);
+}
+
+.shooter-stat strong {
+  color: #fff;
+  font-size: 1.05rem;
+}
+
+.shooter-timer strong {
+  color: #ff9c8a;
+}
+
+.shooter-bullets {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+}
+
+.bullet-pip {
+  width: 8px;
+  height: 22px;
+  border-radius: 3px 3px 1px 1px;
+  border: 1px solid #000;
+  background: linear-gradient(180deg, #d89b48, #8e6124);
+}
+
+.bullet-pip.spent {
+  background: #231f1c;
+  opacity: 0.45;
+}
+
+.shooter-ammo-text {
+  font-weight: 700;
+  min-width: 58px;
+  color: var(--parchment);
+}
+
+.shooter-stage-wrap {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  border: 3px solid #000;
+  outline: 1px solid rgba(212, 155, 75, 0.4);
+  box-shadow: 6px 6px 0 rgba(0, 0, 0, 0.85);
+  overflow: hidden;
+  background: #0d0b0a;
+}
+
+#shooter-canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+  cursor: none;
+}
+
+.shooter-result-overlay {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgba(8, 7, 6, 0.78);
+  backdrop-filter: blur(3px);
+  z-index: 20;
+}
+
+.shooter-result-overlay[hidden] {
+  display: none !important;
+}
+
+.shooter-result-card {
+  max-width: 480px;
+  width: 90%;
+  padding: 26px 32px;
+  text-align: center;
+}
+
+.shooter-result-title {
+  margin: 6px 0 18px;
+  font-size: 1.55rem;
+  letter-spacing: 0.08em;
+  color: var(--brass-bright);
+}
+
+.shooter-result-stats {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 22px;
+  font-family: var(--font-sans);
+  font-size: 0.92rem;
+}
+
+.shooter-result-stats > div {
+  display: flex;
+  justify-content: space-between;
+  padding: 6px 10px;
+  background: rgba(255, 255, 255, 0.04);
+  border-left: 3px solid var(--brass);
+}

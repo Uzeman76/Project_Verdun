@@ -24,6 +24,7 @@
   const el = {
     titleScreen: document.getElementById("title-screen"),
     gameScreen: document.getElementById("game-screen"),
+    shooterScreen: document.getElementById("shooter-screen"),
     summaryScreen: document.getElementById("summary-screen"),
     bgA: document.getElementById("bg-layer-a"),
     bgB: document.getElementById("bg-layer-b"),
@@ -32,6 +33,7 @@
     nameInput: document.getElementById("player-name-input"),
     btnNewGame: document.getElementById("btn-new-game"),
     btnContinue: document.getElementById("btn-continue-game"),
+    btnArcadeShooter: document.getElementById("btn-arcade-shooter"),
     btnTitleCodex: document.getElementById("btn-title-codex"),
     btnTitleSettings: document.getElementById("btn-title-settings"),
     btnQuit: document.getElementById("btn-quit"),
@@ -81,11 +83,39 @@
     btnFullscreen: document.getElementById("btn-fullscreen"),
 
     btnReplay: document.getElementById("btn-replay"),
-    btnSummaryMenu: document.getElementById("btn-summary-menu")
+    btnSummaryMenu: document.getElementById("btn-summary-menu"),
+
+    shooterCanvas: document.getElementById("shooter-canvas"),
+    shooterScore: document.getElementById("shooter-score"),
+    shooterKills: document.getElementById("shooter-kills"),
+    shooterTimer: document.getElementById("shooter-timer"),
+    shooterBullets: document.getElementById("shooter-bullets"),
+    shooterAmmoText: document.getElementById("shooter-ammo-text"),
+    btnShooterReload: document.getElementById("btn-shooter-reload"),
+    btnShooterQuit: document.getElementById("btn-shooter-quit"),
+    shooterResultOverlay: document.getElementById("shooter-result-overlay"),
+    shooterResultTitle: document.getElementById("shooter-result-title"),
+    shooterResultStats: document.getElementById("shooter-result-stats"),
+    btnShooterContinue: document.getElementById("btn-shooter-continue")
   };
 
   const portrait3d = window.Portrait3D
     ? new window.Portrait3D(el.speakerCanvas3d, el.speakerPortrait)
+    : null;
+
+  const shooter = window.VerdunShooter
+    ? new window.VerdunShooter(el.shooterCanvas, {
+        score: el.shooterScore,
+        kills: el.shooterKills,
+        timer: el.shooterTimer,
+        bulletsWrap: el.shooterBullets,
+        ammoText: el.shooterAmmoText,
+        btnReload: el.btnShooterReload,
+        resultOverlay: el.shooterResultOverlay,
+        resultTitle: el.shooterResultTitle,
+        resultStats: el.shooterResultStats,
+        btnContinueAfterShoot: el.btnShooterContinue
+      })
     : null;
 
   // ==========================================================================
@@ -163,7 +193,7 @@
   // ==========================================================================
   function switchScreen(targetScreen) {
     const applySwitch = () => {
-      [el.titleScreen, el.gameScreen, el.summaryScreen].forEach((s) => {
+      [el.titleScreen, el.gameScreen, el.shooterScreen, el.summaryScreen].forEach((s) => {
         const isTarget = s === targetScreen;
         s.hidden = !isTarget;
         s.classList.toggle("active", isTarget);
@@ -384,6 +414,38 @@
 
     const bgUrl = resolveProp(node.bg);
     const moodVal = resolveProp(node.mood) || "tense";
+
+    if (node.shooter && shooter) {
+      if (portrait3d) portrait3d.setVisible(false);
+      AUDIO.setMood("combat");
+      el.btnShooterQuit.hidden = true;
+      el.btnShooterContinue.innerHTML = '<span class="btn-diamond">◆</span> POURSUIVRE LA BATAILLE';
+      switchScreen(el.shooterScreen);
+      shooter.start({
+        isArcade: false,
+        duration: node.shooter.duration || 28,
+        onComplete: (summary) => {
+          state.flags.shooterOutcome = summary.outcome;
+          state.flags.shooterScore = summary.score;
+          if (summary.outcome === "ace") {
+            state.stats.sangFroid = clampStat(state.stats.sangFroid + 15);
+            state.relations.henri = (state.relations.henri || 0) + 10;
+            state.relations.lieutenant = (state.relations.lieutenant || 0) + 12;
+            state.majorChoices.push(`À la casemate de Fleury, vous avez abattu ${summary.kills} assaillants (${summary.headshots} tirs au casque).`);
+            showMemoryToast("Votre escouade n'oubliera jamais votre tir de précision au créneau.");
+          } else if (summary.outcome === "overrun") {
+            state.stats.sangFroid = clampStat(state.stats.sangFroid - 8);
+            state.majorChoices.push(`À la casemate de Fleury, vous n'avez pu stopper que ${summary.kills} assaillants.`);
+          } else {
+            state.stats.sangFroid = clampStat(state.stats.sangFroid + 6);
+            state.majorChoices.push(`À la casemate de Fleury, vous avez repoussé ${summary.kills} assaillants.`);
+          }
+          switchScreen(el.gameScreen);
+          renderNode(resolveProp(node.next));
+        }
+      });
+      return;
+    }
 
     if (node.isEnding) {
       const finalEpilogue = resolveProp(node.text);
@@ -989,6 +1051,33 @@
       AUDIO.init();
       openCodexModal();
     });
+
+    if (el.btnArcadeShooter && shooter) {
+      el.btnArcadeShooter.addEventListener("click", () => {
+        AUDIO.init();
+        AUDIO.playSfx("whistle_explosion");
+        AUDIO.setMood("combat");
+        el.btnShooterQuit.hidden = false;
+        el.btnShooterContinue.innerHTML = '<span class="btn-diamond">◆</span> RETOUR AU MENU';
+        switchScreen(el.shooterScreen);
+        shooter.start({
+          isArcade: true,
+          duration: 28,
+          onComplete: () => {
+            setBackground("assets/bg_menu.png");
+            AUDIO.setMood("emotional");
+            switchScreen(el.titleScreen);
+          }
+        });
+      });
+
+      el.btnShooterQuit.addEventListener("click", () => {
+        shooter.stop();
+        setBackground("assets/bg_menu.png");
+        AUDIO.setMood("emotional");
+        switchScreen(el.titleScreen);
+      });
+    }
 
     el.btnTitleSettings.addEventListener("click", () => {
       AUDIO.init();

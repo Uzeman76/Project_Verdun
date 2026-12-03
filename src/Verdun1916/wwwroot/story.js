@@ -1558,6 +1558,30 @@
         }
         return "Vous bondissez dans la casemate saturée de cordite ! Corps-à-corps féroce d'ombres et d'étincelles. Vous prenez le blockhaus au prix d'une entaille brûlante. En retournant la mitrailleuse vers le nord, l'entonnoir de Douaumont traverse une dernière fois votre esprit.";
       },
+      next: "act5_defense_intro"
+    },
+
+    act5_defense_intro: {
+      act: "ACTE V — L'ENFER DE FLEURY",
+      location: "Créneau de tir de la casemate — Contre-attaque !",
+      date: "23 mai 1916 — 05h00",
+      bg: "assets/bg_assault.png",
+      weather: "embers",
+      mood: "combat",
+      sfx: "whistle_explosion",
+      speaker: (s) => (s.flags.henriAlive ? "henri" : s.flags.lieutenantAlive ? "lieutenant" : null),
+      text: "Des silhouettes *feldgrau* surgissent déjà des entonnoirs au bas de la pente ! Vous saisissez votre fusil Lebel à l'embrasure bétonnée : « Vise les casques, {{playerName}} ! Ne les laisse pas atteindre les barbelés ! » (Visez à la souris, clic gauche pour tirer, clic droit ou touche R pour recharger)",
+      next: "act5_defense_shooter"
+    },
+
+    act5_defense_shooter: {
+      act: "ACTE V — L'ENFER DE FLEURY",
+      location: "Embrasure de tir — Fleury-devant-Douaumont",
+      date: "23 mai 1916 — 05h02",
+      bg: "assets/bg_assault.png",
+      mood: "combat",
+      shooter: { duration: 28 },
+      text: "Repoussez l'assaut allemand depuis le créneau de la casemate !",
       next: "act5_final_stand"
     },
 
@@ -1585,7 +1609,12 @@
           : s.flags.lieutenantAlive
           ? "Adossé au béton, Saint-Clair serre son revolver, incapable de marcher."
           : "Il ne reste qu'une poignée de survivants hagards.";
-        return `La casemate est prise, mais la riposte est apocalyptique : l'artillerie pilonne les ruines et une colonne d'assaut remonte la pente ! ${surv} Les renforts n'arriveront pas avant vingt minutes. ${keep} L'heure de votre ultime décision a sonné.`;
+        const shootNote = s.flags.shooterOutcome === "ace"
+          ? "Votre tir de précision au créneau a brisé le premier élan de leur vague d'assaut !"
+          : s.flags.shooterOutcome === "overrun"
+          ? "Malgré vos coups de feu, trop d'assaillants ont franchi le glacis et encerclent la pente !"
+          : "Vos tirs depuis l'embrasure ont ralenti l'ennemi, mais une nouvelle vague remonte déjà la pente !";
+        return `${shootNote} ${surv} Les renforts n'arriveront pas avant vingt minutes. ${keep} L'heure de votre ultime décision a sonné.`;
       },
       choices: [
         {

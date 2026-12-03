@@ -44,6 +44,7 @@
           <span class="btn-diamond">◆</span> REPRENDRE LA PARTIE
         </button>
         <div class="title-secondary-row">
+          <button id="btn-arcade-shooter" type="button" class="btn-comic subtle">🎯 TIR DE DÉFENSE (ARCADE)</button>
           <button id="btn-title-codex" type="button" class="btn-comic subtle">LES VISAGES DE VERDUN</button>
           <button id="btn-title-settings" type="button" class="btn-comic subtle">OPTIONS</button>
           <button id="btn-quit" type="button" class="btn-comic danger-subtle">QUITTER</button>
@@ -148,6 +149,40 @@
 
       <!-- Liste des choix façon Telltale -->
       <div id="choices-container" class="choices-container" role="group" aria-label="Vos choix possibles"></div>
+    </div>
+  </section>
+
+  <!-- ==================================================================== -->
+  <!-- ÉCRAN DE TIR FAÇON DUCK HUNT (DÉFENSE DE LA CASEMATE DE FLEURY)      -->
+  <!-- ==================================================================== -->
+  <section id="shooter-screen" class="screen" aria-label="Défense au fusil Lebel" tabindex="-1" hidden>
+    <header class="shooter-hud comic-box-sm">
+      <div class="shooter-hud-group">
+        <span class="shooter-badge">🎯 DÉFENSE DE FLEURY</span>
+        <span class="shooter-stat">Score : <strong id="shooter-score">0</strong></span>
+        <span class="shooter-stat">Neutralisés : <strong id="shooter-kills">0</strong></span>
+        <span class="shooter-stat shooter-timer">Temps : <strong id="shooter-timer">28s</strong></span>
+      </div>
+      <div class="shooter-hud-group">
+        <div id="shooter-bullets" class="shooter-bullets" aria-label="Munitions"></div>
+        <span id="shooter-ammo-text" class="shooter-ammo-text">8 / 8</span>
+        <button id="btn-shooter-reload" type="button" class="hud-btn">Recharger [R]</button>
+        <button id="btn-shooter-quit" type="button" class="hud-btn" hidden>Menu</button>
+      </div>
+    </header>
+
+    <div class="shooter-stage-wrap">
+      <canvas id="shooter-canvas"></canvas>
+      <div id="shooter-result-overlay" class="shooter-result-overlay" hidden>
+        <div class="shooter-result-card comic-box">
+          <div class="title-stamp">FIN DE L'ASSAUT SUR LA CRÊTE</div>
+          <h2 id="shooter-result-title" class="shooter-result-title">DÉFENSEUR DE FLEURY</h2>
+          <div id="shooter-result-stats" class="shooter-result-stats"></div>
+          <button id="btn-shooter-continue" type="button" class="btn-comic primary">
+            <span class="btn-diamond">◆</span> CONTINUER
+          </button>
+        </div>
+      </div>
     </div>
   </section>
 
@@ -270,6 +305,7 @@
   <script src="story.js"></script>
   <script src="audio.js"></script>
   <script src="portrait3d.js"></script>
+  <script src="shooter.js"></script>
   <script src="engine.js"></script>
 </body>
 </html>
