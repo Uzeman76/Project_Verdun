@@ -1454,23 +1454,65 @@
           }),
           majorChoice: "Avant Fleury, vous avez convaincu la section de contourner le glacis mortel.",
           memory: "Toute l'escouade place ses espoirs dans votre itinéraire.",
-          next: "act5_whistle"
+          next: "act4_tank_briefing"
         },
         {
           text: "[SAPPEUR] Avancer avant l'heure H avec Henri pour cisailler les barbelés.",
           effects: { relations: { henri: 20, lieutenant: 10 }, stats: { sangFroid: 12, humanite: 6 }, flags: { assaultPlan: "sapper" } },
           majorChoice: "Avant Fleury, vous vous êtes porté volontaire pour ouvrir une brèche.",
           memory: "Henri et le lieutenant saluent votre bravoure.",
-          next: "act5_whistle"
+          next: "act4_tank_briefing"
         },
         {
           text: "[DISCIPLINE] Appuyer l'assaut frontal voulu par Saint-Clair au ras du barrage roulant.",
           effects: { relations: { lieutenant: 18, henri: -10, gaspard: -8 }, stats: { discipline: 18, humanite: -6 }, flags: { assaultPlan: "frontal" } },
           majorChoice: "Avant Fleury, vous avez soutenu la charge frontale ordonnée par le lieutenant.",
           memory: "Saint-Clair compte sur votre élan ; Henri craint la boucherie.",
-          next: "act5_whistle"
+          next: "act4_tank_briefing"
         }
       ]
+    },
+
+    act4_tank_briefing: {
+      act: "ACTE IV — PERCÉE BLINDÉE",
+      location: "Ravins de Fleury — Char prototype Schneider CA1",
+      date: "23 mai 1916 — 03h40",
+      bg: "assets/bg_assault.png",
+      weather: "embers",
+      mood: "combat",
+      speaker: "lieutenant",
+      text: "Soudain, un grondement mécanique ébranle le boyau : le génie vient d'amener un prototype de char d'assaut français pour ouvrir la route de Fleury — mais son pilote vient d'être fauché par un éclat ! Saint-Clair vous désigne sans hésiter : « Moreau ! Vous êtes le plus lucide de la section. Prenez les commandes de ce blindé, détruisez les **trois chars allemands** qui verrouillent le plateau devant nous — il faut **3 coups au but de 75mm** pour percer chacun d'eux ! » (ZQSD : piloter • Souris : tourelle • Clic / Espace : tirer)",
+      next: "act4_tank_battle"
+    },
+
+    act4_tank_battle: {
+      act: "ACTE IV — PERCÉE BLINDÉE",
+      location: "Plateau devant Fleury — Aux commandes du char",
+      date: "23 mai 1916 — 03h50",
+      bg: "assets/bg_assault.png",
+      mood: "combat",
+      tank: true,
+      text: "Détruisez les 3 chars allemands !",
+      next: "act4_tank_wrecked"
+    },
+
+    act4_tank_wrecked: {
+      act: "ACTE IV — PERCÉE BLINDÉE",
+      location: "Carcasse fumante du char — Ligne de départ de Fleury",
+      date: "23 mai 1916 — 04h18",
+      bg: "assets/bg_assault.png",
+      weather: "embers",
+      mood: "combat",
+      sfx: "explosion",
+      shake: true,
+      speaker: "henri",
+      text: (s) => {
+        const resultNote = s.flags.tankVictory
+          ? "Les trois blindés allemands brûlent sur le glacis grâce à vos tirs — mais l'artillerie lourde ennemie vient de pulvériser votre propre char d'un coup direct !"
+          : "Votre char s'est embrasé sous les tirs croisés, mais la brèche est ouverte dans les lignes ennemies !";
+        return `${resultNote} Étourdi, le visage noir de suie, vous ouvrez la trappe en flammes juste à temps. Henri vous attrape par le col pour vous tirer dans un entonnoir d'obus : « Sacré nom de Dieu, {{playerName}} ! On te croyait rôti là-dedans ! Reprends ton souffle et ton Lebel — l'heure H sonne dans dix minutes ! »`;
+      },
+      next: "act5_whistle"
     },
 
     // ------------------------------------------------------------------------

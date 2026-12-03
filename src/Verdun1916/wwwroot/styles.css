@@ -1860,3 +1860,45 @@ dialog::backdrop {
   border: 1px solid #000;
   flex-shrink: 0;
 }
+
+/* ==========================================================================
+   COMBAT DE CHAR 3D (#tank-screen)
+   ========================================================================== */
+#tank-screen {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  padding: 12px 18px 18px;
+  gap: 10px;
+}
+
+.tank-stage-wrap {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  border: 3px solid #000;
+  outline: 1px solid rgba(212, 155, 75, 0.4);
+  box-shadow: 6px 6px 0 rgba(0, 0, 0, 0.85);
+  overflow: hidden;
+  background: #140d0b;
+}
+
+#tank-gl-canvas,
+#tank-overlay-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+#tank-overlay-canvas {
+  cursor: crosshair;
+}
+
+.tank-result-desc {
+  margin: 0 0 20px;
+  font-size: 0.98rem;
+  line-height: 1.55;
+  color: var(--parchment);
+}

@@ -29,6 +29,7 @@
     titleScreen: document.getElementById("title-screen"),
     gameScreen: document.getElementById("game-screen"),
     shooterScreen: document.getElementById("shooter-screen"),
+    tankScreen: document.getElementById("tank-screen"),
     summaryScreen: document.getElementById("summary-screen"),
     bgA: document.getElementById("bg-layer-a"),
     bgB: document.getElementById("bg-layer-b"),
@@ -41,6 +42,7 @@
     btnNewGame: document.getElementById("btn-new-game"),
     btnContinue: document.getElementById("btn-continue-game"),
     btnArcadeShooter: document.getElementById("btn-arcade-shooter"),
+    btnArcadeTank: document.getElementById("btn-arcade-tank"),
     btnTitleLeaderboard: document.getElementById("btn-title-leaderboard"),
     btnTitleCodex: document.getElementById("btn-title-codex"),
     btnTitleSettings: document.getElementById("btn-title-settings"),
@@ -126,8 +128,31 @@
     shooterLeaderboardBox: document.getElementById("shooter-leaderboard-box"),
     shooterLeaderboardTableWrap: document.getElementById("shooter-leaderboard-table-wrap"),
     btnShooterReplay: document.getElementById("btn-shooter-replay"),
-    btnShooterContinue: document.getElementById("btn-shooter-continue")
+    btnShooterContinue: document.getElementById("btn-shooter-continue"),
+
+    tankGlCanvas: document.getElementById("tank-gl-canvas"),
+    tankOverlayCanvas: document.getElementById("tank-overlay-canvas"),
+    tankEnemiesLeft: document.getElementById("tank-enemies-left"),
+    tankPlayerHp: document.getElementById("tank-player-hp"),
+    tankReloadText: document.getElementById("tank-reload-text"),
+    btnTankQuit: document.getElementById("btn-tank-quit"),
+    tankResultOverlay: document.getElementById("tank-result-overlay"),
+    tankResultTitle: document.getElementById("tank-result-title"),
+    tankResultDesc: document.getElementById("tank-result-desc"),
+    btnTankContinue: document.getElementById("btn-tank-continue")
   };
+
+  const tank3d = window.VerdunTank3D
+    ? new window.VerdunTank3D(el.tankGlCanvas, el.tankOverlayCanvas, {
+        enemiesLeft: el.tankEnemiesLeft,
+        playerHp: el.tankPlayerHp,
+        reloadText: el.tankReloadText,
+        resultOverlay: el.tankResultOverlay,
+        resultTitle: el.tankResultTitle,
+        resultDesc: el.tankResultDesc,
+        btnContinue: el.btnTankContinue
+      })
+    : null;
 
   const ARCADE_SCORES_KEY = "verdun1916_arcade_scores_v1";
 
@@ -437,7 +462,7 @@
   // ==========================================================================
   function switchScreen(targetScreen) {
     const applySwitch = () => {
-      [el.titleScreen, el.gameScreen, el.shooterScreen, el.summaryScreen].forEach((s) => {
+      [el.titleScreen, el.gameScreen, el.shooterScreen, el.tankScreen, el.summaryScreen].forEach((s) => {
         const isTarget = s === targetScreen;
         s.hidden = !isTarget;
         s.classList.toggle("active", isTarget);
@@ -659,6 +684,33 @@
 
     const bgUrl = resolveProp(node.bg);
     const moodVal = resolveProp(node.mood) || "tense";
+
+    if (node.tank && tank3d) {
+      if (portrait3d) portrait3d.setVisible(false);
+      AUDIO.setMood("combat");
+      el.btnTankQuit.hidden = true;
+      el.btnTankContinue.innerHTML = '<span class="btn-diamond">◆</span> SORTIR DE LA CARCASSE';
+      switchScreen(el.tankScreen);
+      tank3d.start({
+        isArcade: false,
+        onComplete: (summary) => {
+          state.flags.tankVictory = summary.victory;
+          state.flags.tankDestroyedCount = summary.destroyed;
+          if (summary.victory) {
+            state.stats.sangFroid = clampStat(state.stats.sangFroid + 14);
+            state.relations.henri = (state.relations.henri || 0) + 12;
+            state.relations.lieutenant = (state.relations.lieutenant || 0) + 15;
+            state.majorChoices.push("Aux commandes du char d'assaut, vous avez détruit les 3 blindés allemands avant que votre char ne soit pulvérisé.");
+            showMemoryToast("Toute la section a vu les trois chars allemands exploser sous vos tirs !");
+          } else {
+            state.majorChoices.push(`Aux commandes du char d'assaut, vous avez détruit ${summary.destroyed}/3 blindés avant d'être mis hors de combat.`);
+          }
+          switchScreen(el.gameScreen);
+          renderNode(resolveProp(node.next));
+        }
+      });
+      return;
+    }
 
     if (node.shooter && shooter) {
       if (portrait3d) portrait3d.setVisible(false);
@@ -1494,6 +1546,32 @@
 
       el.btnShooterQuit.addEventListener("click", () => {
         shooter.stop();
+        setBackground("assets/bg_menu.png");
+        AUDIO.setMood("emotional");
+        switchScreen(el.titleScreen);
+      });
+    }
+
+    if (el.btnArcadeTank && tank3d) {
+      el.btnArcadeTank.addEventListener("click", () => {
+        AUDIO.init();
+        AUDIO.playSfx("whistle_explosion");
+        AUDIO.setMood("combat");
+        el.btnTankQuit.hidden = false;
+        el.btnTankContinue.innerHTML = '<span class="btn-diamond">◆</span> RETOUR AU MENU';
+        switchScreen(el.tankScreen);
+        tank3d.start({
+          isArcade: true,
+          onComplete: () => {
+            setBackground("assets/bg_menu.png");
+            AUDIO.setMood("emotional");
+            switchScreen(el.titleScreen);
+          }
+        });
+      });
+
+      el.btnTankQuit.addEventListener("click", () => {
+        tank3d.stop();
         setBackground("assets/bg_menu.png");
         AUDIO.setMood("emotional");
         switchScreen(el.titleScreen);

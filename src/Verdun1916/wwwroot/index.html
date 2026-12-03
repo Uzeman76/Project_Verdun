@@ -55,6 +55,7 @@
         </button>
         <div class="title-secondary-row">
           <button id="btn-arcade-shooter" type="button" class="btn-comic subtle">🎯 TIR DE DÉFENSE (ARCADE)</button>
+          <button id="btn-arcade-tank" type="button" class="btn-comic subtle">🛡️ CHAR 3D (ARCADE)</button>
           <button id="btn-title-leaderboard" type="button" class="btn-comic subtle">🏆 TABLEAU DES SCORES</button>
           <button id="btn-title-codex" type="button" class="btn-comic subtle">LES VISAGES DE VERDUN</button>
           <button id="btn-title-settings" type="button" class="btn-comic subtle">OPTIONS</button>
@@ -229,6 +230,39 @@
   </section>
 
   <!-- ==================================================================== -->
+  <!-- ÉCRAN COMBAT DE CHAR 3D (PILOTAGE ZQSD)                              -->
+  <!-- ==================================================================== -->
+  <section id="tank-screen" class="screen" aria-label="Combat de char 3D" tabindex="-1" hidden>
+    <header class="shooter-hud comic-box-sm">
+      <div class="shooter-hud-group">
+        <span class="shooter-badge">🛡️ PILOTE DE CHAR 3D — SECTEUR FLEURY</span>
+        <span class="shooter-stat">Chars ennemis : <strong id="tank-enemies-left">0 / 3 détruits</strong></span>
+        <span class="shooter-stat">Blindage : <strong id="tank-player-hp">5 / 5</strong></span>
+      </div>
+      <div class="shooter-hud-group">
+        <span id="tank-reload-text" class="shooter-ammo-text">CANON 75mm PRÊT [CLIC / ESPACE]</span>
+        <span class="hud-btn" style="cursor:default">ZQSD : Piloter • Souris : Tourelle</span>
+        <button id="btn-tank-quit" type="button" class="hud-btn" hidden>Menu</button>
+      </div>
+    </header>
+
+    <div class="tank-stage-wrap">
+      <canvas id="tank-gl-canvas"></canvas>
+      <canvas id="tank-overlay-canvas"></canvas>
+      <div id="tank-result-overlay" class="shooter-result-overlay" hidden>
+        <div class="shooter-result-card comic-box">
+          <div class="title-stamp">FIN DE L'ENGAGEMENT BLINDÉ</div>
+          <h2 id="tank-result-title" class="shooter-result-title">CHAR DÉTRUIT !</h2>
+          <p id="tank-result-desc" class="tank-result-desc"></p>
+          <button id="btn-tank-continue" type="button" class="btn-comic primary">
+            <span class="btn-diamond">◆</span> CONTINUER LE RÉCIT
+          </button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================================================================== -->
   <!-- ÉCRAN BILAN FINAL FAÇON TELLTALE ("VOS CHOIX & DESTINS")             -->
   <!-- ==================================================================== -->
   <section id="summary-screen" class="screen" aria-labelledby="summary-heading" tabindex="-1" hidden>
@@ -394,6 +428,7 @@
   <script src="portrait3d.js"></script>
   <script src="avatar.js"></script>
   <script src="shooter.js"></script>
+  <script src="tank3d.js"></script>
   <script src="engine.js"></script>
 </body>
 </html>
