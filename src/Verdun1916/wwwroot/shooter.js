@@ -111,6 +111,13 @@
       this.popups = [];
       this.spawnTimer = 0.35;
 
+      // Telemetry for Arcade & combat stats
+      this.startTs = performance.now();
+      this.reactionTimes = [];
+      this.reloadReactionTimes = [];
+      this.reloadsCount = 0;
+      this.emptyAt = 0;
+
       this.resize();
       this.running = true;
       this.lastTs = performance.now();
@@ -154,6 +161,11 @@
     reload() {
       const now = performance.now();
       if (this.ammo >= this.maxAmmo || now < this.reloadingUntil) return;
+      this.reloadsCount++;
+      if (this.emptyAt > 0) {
+        this.reloadReactionTimes.push(now - this.emptyAt);
+        this.emptyAt = 0;
+      }
       this.reloadingUntil = now + 750;
       AUDIO.playSfx("reload");
       this.updateHud();
@@ -218,6 +230,9 @@
       if (hitTarget) {
         this.shotsHit++;
         this.kills++;
+        if (hitTarget.spawnTs) {
+          this.reactionTimes.push(now - hitTarget.spawnTs);
+        }
         hitTarget.state = "falling";
         hitTarget.fallVy = -0.18;
         AUDIO.playSfx("hit_target");
@@ -277,6 +292,7 @@
       }
 
       if (this.ammo === 0) {
+        this.emptyAt = now;
         // Auto-hint reload
         setTimeout(() => {
           if (this.running && this.ammo === 0) {
@@ -303,11 +319,13 @@
       const r = Math.random();
       const kind = r < 0.2 ? "officer" : r < 0.55 ? "runner" : "rifleman";
 
+      const nowTs = performance.now();
       if (kind === "runner") {
         const fromLeft = Math.random() < 0.5;
         this.targets.push({
           kind,
           lane,
+          spawnTs: nowTs,
           x: fromLeft ? -0.05 : 1.05,
           y: laneY,
           vx: (fromLeft ? 1 : -1) * (0.16 + Math.random() * 0.09),
@@ -321,6 +339,7 @@
         this.targets.push({
           kind,
           lane,
+          spawnTs: nowTs,
           x: 0.12 + Math.random() * 0.76,
           y: laneY,
           vx: 0,
@@ -424,7 +443,17 @@
 
     finish() {
       this.stop();
+      const elapsedSec = Math.max(0.5, (performance.now() - this.startTs) / 1000);
       const accuracy = this.shotsFired > 0 ? Math.round((this.shotsHit / this.shotsFired) * 100) : 0;
+      const livesLost = this.maxLives - this.lives;
+      const avgReactionMs = this.reactionTimes.length
+        ? Math.round(this.reactionTimes.reduce((a, b) => a + b, 0) / this.reactionTimes.length)
+        : null;
+      const avgReloadMs = this.reloadReactionTimes.length
+        ? Math.round(this.reloadReactionTimes.reduce((a, b) => a + b, 0) / this.reloadReactionTimes.length)
+        : null;
+      const fireRate = (this.shotsFired / elapsedSec).toFixed(2);
+
       let outcome = "held";
       let rankTitle = "DÉFENSEUR DE FLEURY";
       if (this.lives <= 0) {
@@ -443,19 +472,37 @@
         kills: this.kills,
         headshots: this.headshots,
         livesLeft: this.lives,
+        livesLost,
         accuracy,
+        avgReactionMs,
+        avgReloadMs,
+        reloadsCount: this.reloadsCount,
+        fireRate,
         outcome,
         rankTitle
       };
 
+      const reactionLabel = avgReactionMs !== null ? `${(avgReactionMs / 1000).toFixed(2)} s (${fireRate} tirs/s)` : "—";
+      const reloadLabel = avgReloadMs !== null
+        ? `${(avgReloadMs / 1000).toFixed(2)} s (${this.reloadsCount}×)`
+        : this.reloadsCount > 0
+        ? `Anticipé (${this.reloadsCount}×)`
+        : "Aucun (0×)";
+
       this.hud.resultTitle.textContent = rankTitle;
       this.hud.resultStats.innerHTML = `
-        <div><span>Vies restantes</span><strong>${this.lives} / ${this.maxLives}</strong></div>
-        <div><span>Assaillants neutralisés</span><strong>${this.kills}</strong></div>
-        <div><span>Tirs au casque</span><strong>${this.headshots}</strong></div>
-        <div><span>Précision</span><strong>${accuracy}%</strong></div>
         <div><span>Score total</span><strong>${this.score} pts</strong></div>
+        <div><span>Assaillants neutralisés</span><strong>${this.kills} (${this.headshots} au casque)</strong></div>
+        <div><span>Précision</span><strong>${accuracy}%</strong></div>
+        <div><span>Rapidité de tir (réaction)</span><strong>${reactionLabel}</strong></div>
+        <div><span>Rapidité de rechargement</span><strong>${reloadLabel}</strong></div>
+        <div><span>Vies perdues</span><strong>${livesLost} / ${this.maxLives}</strong></div>
       `;
+
+      if (this.hud.onFinishRender) {
+        this.hud.onFinishRender(summary, this.isArcade);
+      }
+
       this.hud.resultOverlay.hidden = false;
 
       if (this.onComplete) {

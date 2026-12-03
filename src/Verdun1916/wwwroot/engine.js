@@ -41,6 +41,7 @@
     btnNewGame: document.getElementById("btn-new-game"),
     btnContinue: document.getElementById("btn-continue-game"),
     btnArcadeShooter: document.getElementById("btn-arcade-shooter"),
+    btnTitleLeaderboard: document.getElementById("btn-title-leaderboard"),
     btnTitleCodex: document.getElementById("btn-title-codex"),
     btnTitleSettings: document.getElementById("btn-title-settings"),
     btnQuit: document.getElementById("btn-quit"),
@@ -97,6 +98,9 @@
 
     romanceDialog: document.getElementById("romance-dialog"),
     codexDialog: document.getElementById("codex-dialog"),
+    leaderboardDialog: document.getElementById("leaderboard-dialog"),
+    modalLeaderboardWrap: document.getElementById("modal-leaderboard-wrap"),
+    btnClearLeaderboard: document.getElementById("btn-clear-leaderboard"),
     historyDialog: document.getElementById("history-dialog"),
     settingsDialog: document.getElementById("settings-dialog"),
     optVolume: document.getElementById("opt-volume"),
@@ -119,8 +123,99 @@
     shooterResultOverlay: document.getElementById("shooter-result-overlay"),
     shooterResultTitle: document.getElementById("shooter-result-title"),
     shooterResultStats: document.getElementById("shooter-result-stats"),
+    shooterLeaderboardBox: document.getElementById("shooter-leaderboard-box"),
+    shooterLeaderboardTableWrap: document.getElementById("shooter-leaderboard-table-wrap"),
+    btnShooterReplay: document.getElementById("btn-shooter-replay"),
     btnShooterContinue: document.getElementById("btn-shooter-continue")
   };
+
+  const ARCADE_SCORES_KEY = "verdun1916_arcade_scores_v1";
+
+  function loadArcadeScores() {
+    try {
+      const raw = localStorage.getItem(ARCADE_SCORES_KEY);
+      const arr = raw ? JSON.parse(raw) : [];
+      return Array.isArray(arr) ? arr : [];
+    } catch (_) {
+      return [];
+    }
+  }
+
+  function recordArcadeScore(summary) {
+    const entry = {
+      id: Date.now(),
+      player: (el.nameInput.value || "").trim() || "Julien",
+      score: summary.score,
+      kills: summary.kills,
+      accuracy: summary.accuracy,
+      avgReactionMs: summary.avgReactionMs,
+      avgReloadMs: summary.avgReloadMs,
+      reloadsCount: summary.reloadsCount,
+      livesLost: summary.livesLost,
+      outcome: summary.outcome
+    };
+    const scores = loadArcadeScores();
+    scores.push(entry);
+    scores.sort((a, b) => {
+      if (b.score !== a.score) return b.score - a.score;
+      if (a.livesLost !== b.livesLost) return a.livesLost - b.livesLost;
+      return (a.avgReactionMs || 99999) - (b.avgReactionMs || 99999);
+    });
+    const top10 = scores.slice(0, 10);
+    try {
+      localStorage.setItem(ARCADE_SCORES_KEY, JSON.stringify(top10));
+    } catch (_) {}
+    return entry.id;
+  }
+
+  function renderLeaderboardTable(container, currentRunId = null) {
+    if (!container) return;
+    const scores = loadArcadeScores();
+    if (!scores.length) {
+      container.innerHTML = '<p style="padding:14px;margin:0;font-family:var(--font-sans);color:var(--parchment-dim);">Aucun score enregistré en mode Arcade pour le moment. Lancez « Tir de défense (Arcade) » !</p>';
+      return;
+    }
+
+    const rowsHtml = scores
+      .map((s, idx) => {
+        const react = s.avgReactionMs !== null && s.avgReactionMs !== undefined ? `${(s.avgReactionMs / 1000).toFixed(2)} s` : "—";
+        const reload = s.avgReloadMs !== null && s.avgReloadMs !== undefined
+          ? `${(s.avgReloadMs / 1000).toFixed(2)} s (${s.reloadsCount || 0}×)`
+          : s.reloadsCount > 0
+          ? `Anticipé (${s.reloadsCount}×)`
+          : "0×";
+        const cls = currentRunId && s.id === currentRunId ? ' class="is-current"' : "";
+        return `
+          <tr${cls}>
+            <td>#${idx + 1}</td>
+            <td>${escapeHtml(s.player)}</td>
+            <td><strong>${s.score}</strong></td>
+            <td>${s.kills} (${s.accuracy}%)</td>
+            <td>${react}</td>
+            <td>${reload}</td>
+            <td>${s.livesLost} / 3</td>
+          </tr>
+        `;
+      })
+      .join("");
+
+    container.innerHTML = `
+      <table class="leaderboard-table">
+        <thead>
+          <tr>
+            <th>Rang</th>
+            <th>Soldat</th>
+            <th>Score</th>
+            <th>Cibles (Préc.)</th>
+            <th>Rapidité tir</th>
+            <th>Rechargement</th>
+            <th>Vies perdues</th>
+          </tr>
+        </thead>
+        <tbody>${rowsHtml}</tbody>
+      </table>
+    `;
+  }
 
   const portrait3d = window.Portrait3D
     ? new window.Portrait3D(el.speakerCanvas3d, el.speakerPortrait)
@@ -252,7 +347,18 @@
         resultOverlay: el.shooterResultOverlay,
         resultTitle: el.shooterResultTitle,
         resultStats: el.shooterResultStats,
-        btnContinueAfterShoot: el.btnShooterContinue
+        btnContinueAfterShoot: el.btnShooterContinue,
+        onFinishRender: (summary, isArcade) => {
+          if (isArcade) {
+            const runId = recordArcadeScore(summary);
+            el.shooterLeaderboardBox.hidden = false;
+            el.btnShooterReplay.hidden = false;
+            renderLeaderboardTable(el.shooterLeaderboardTableWrap, runId);
+          } else {
+            el.shooterLeaderboardBox.hidden = true;
+            el.btnShooterReplay.hidden = true;
+          }
+        }
       })
     : null;
 
@@ -1343,8 +1449,23 @@
       openCodexModal();
     });
 
+    if (el.btnTitleLeaderboard) {
+      el.btnTitleLeaderboard.addEventListener("click", () => {
+        AUDIO.init();
+        renderLeaderboardTable(el.modalLeaderboardWrap, null);
+        el.leaderboardDialog.showModal();
+      });
+    }
+
+    if (el.btnClearLeaderboard) {
+      el.btnClearLeaderboard.addEventListener("click", () => {
+        localStorage.removeItem(ARCADE_SCORES_KEY);
+        renderLeaderboardTable(el.modalLeaderboardWrap, null);
+      });
+    }
+
     if (el.btnArcadeShooter && shooter) {
-      el.btnArcadeShooter.addEventListener("click", () => {
+      const startArcadeRound = () => {
         AUDIO.init();
         AUDIO.playSfx("whistle_explosion");
         AUDIO.setMood("combat");
@@ -1360,7 +1481,16 @@
             switchScreen(el.titleScreen);
           }
         });
-      });
+      };
+
+      el.btnArcadeShooter.addEventListener("click", startArcadeRound);
+
+      if (el.btnShooterReplay) {
+        el.btnShooterReplay.addEventListener("click", () => {
+          el.shooterResultOverlay.hidden = true;
+          startArcadeRound();
+        });
+      }
 
       el.btnShooterQuit.addEventListener("click", () => {
         shooter.stop();

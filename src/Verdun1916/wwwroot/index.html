@@ -55,6 +55,7 @@
         </button>
         <div class="title-secondary-row">
           <button id="btn-arcade-shooter" type="button" class="btn-comic subtle">🎯 TIR DE DÉFENSE (ARCADE)</button>
+          <button id="btn-title-leaderboard" type="button" class="btn-comic subtle">🏆 TABLEAU DES SCORES</button>
           <button id="btn-title-codex" type="button" class="btn-comic subtle">LES VISAGES DE VERDUN</button>
           <button id="btn-title-settings" type="button" class="btn-comic subtle">OPTIONS</button>
           <button id="btn-quit" type="button" class="btn-comic danger-subtle">QUITTER</button>
@@ -210,9 +211,18 @@
           <div class="title-stamp">FIN DE L'ASSAUT SUR LA CRÊTE</div>
           <h2 id="shooter-result-title" class="shooter-result-title">DÉFENSEUR DE FLEURY</h2>
           <div id="shooter-result-stats" class="shooter-result-stats"></div>
-          <button id="btn-shooter-continue" type="button" class="btn-comic primary">
-            <span class="btn-diamond">◆</span> CONTINUER
-          </button>
+          <div id="shooter-leaderboard-box" class="shooter-leaderboard-box" hidden>
+            <h3 class="leaderboard-subtitle">🏆 TABLEAU DES SCORES (TOP 10 — MODE ARCADE)</h3>
+            <div id="shooter-leaderboard-table-wrap" class="leaderboard-table-wrap"></div>
+          </div>
+          <div class="shooter-result-actions">
+            <button id="btn-shooter-replay" type="button" class="btn-comic" hidden>
+              <span class="btn-diamond">↺</span> REJOUER
+            </button>
+            <button id="btn-shooter-continue" type="button" class="btn-comic primary">
+              <span class="btn-diamond">◆</span> CONTINUER
+            </button>
+          </div>
         </div>
       </div>
     </div>
@@ -289,6 +299,21 @@
       <div id="romance-letters-section" class="codex-memories-section">
         <h2>LETTRES ENVOYÉES AU FRONT</h2>
         <div id="romance-letters-list" class="romance-letters-list"></div>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog id="leaderboard-dialog" class="modal-comic" closedby="any" aria-labelledby="leaderboard-title">
+    <div class="modal-inner">
+      <header class="modal-header">
+        <h1 id="leaderboard-title">🏆 TABLEAU DES SCORES — TIR DE DÉFENSE (ARCADE)</h1>
+        <form method="dialog">
+          <button type="submit" class="btn-close-modal" autofocus aria-label="Fermer le tableau des scores">✕</button>
+        </form>
+      </header>
+      <div id="modal-leaderboard-wrap" class="leaderboard-table-wrap"></div>
+      <div class="leaderboard-footer">
+        <button id="btn-clear-leaderboard" type="button" class="btn-comic danger-subtle">RÉINITIALISER LES SCORES</button>
       </div>
     </div>
   </dialog>
